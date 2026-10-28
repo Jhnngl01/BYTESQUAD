@@ -14,3 +14,9 @@
 
 ### TC-03: Access Control
 - Expected Outcome: User Management screen is hidden from standard users.
+
+### TC-04: Password Reset
+- Expected Outcome: User triggers password reset and receives confirmation link or prompt.
+
+### TC-05: Supabase Auth & Database Sync
+- Expected Outcome: Created user record correctly maps to Supabase database.

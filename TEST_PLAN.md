@@ -20,3 +20,10 @@
 
 ### TC-05: Supabase Auth & Database Sync
 - Expected Outcome: Created user record correctly maps to Supabase database.
+
+## 3. Test Execution Results
+
+| Test Case | Expected Outcome | Actual Result | Status |
+| :--- | :--- | :--- | :--- |
+| **TC-01: Form Validation** | Triggers error on empty fields or password under 12 characters. | HTML5 & frontend validation showed correct error messages. | **PASSED** |
+| **TC-01: Account Submission** | Creates pending account in database. | Submission blocked due to missing local Supabase environment variables. | **FAILED / BLOCKED** |

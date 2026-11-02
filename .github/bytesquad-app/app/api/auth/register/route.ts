@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const allowedFields = new Set(["fullName", "email", "password"]);
-
-type SignupResponse = {
-  user?: { id?: string } | null;
-  code?: string;
-  error_code?: string;
-  msg?: string;
-  message?: string;
-};
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json({ message }, { status });
@@ -94,46 +87,50 @@ export async function POST(request: Request) {
     return errorResponse("Registration is temporarily unavailable.", 503);
   }
 
-  let signupUrl: string;
+  let projectUrl: URL;
   try {
-    const projectUrl = new URL(supabaseUrl);
-    if (projectUrl.protocol !== "https:" && projectUrl.hostname !== "localhost") {
+    projectUrl = new URL(supabaseUrl);
+    const isLocalProject = ["localhost", "127.0.0.1", "[::1]"].includes(projectUrl.hostname);
+    if (projectUrl.protocol !== "https:" && !(projectUrl.protocol === "http:" && isLocalProject)) {
       return errorResponse("Registration is temporarily unavailable.", 503);
     }
-    signupUrl = new URL("/auth/v1/signup", projectUrl).toString();
   } catch {
     return errorResponse("Registration is temporarily unavailable.", 503);
   }
 
   try {
-    const response = await fetch(signupUrl, {
-      method: "POST",
-      headers: {
-        apikey: supabaseAnonKey,
-        "Content-Type": "application/json",
+    const supabase = createClient(projectUrl.toString(), supabaseAnonKey, {
+      auth: {
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        persistSession: false,
       },
-      body: JSON.stringify({
-        email,
-        password,
-        data: { full_name: fullName },
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }),
+      },
     });
 
-    const result = (await response.json().catch(() => null)) as SignupResponse | null;
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: fullName },
+      },
+    });
 
-    if (!response.ok) {
-      const providerError = `${result?.error_code ?? result?.code ?? ""} ${result?.msg ?? result?.message ?? ""}`.toLowerCase();
+    if (error) {
+      const providerError = `${error.code ?? ""} ${error.message}`.toLowerCase();
 
-      if (response.status === 429) {
+      if (error.status === 429 || providerError.includes("over_email_send_rate_limit")) {
         return errorResponse("Too many registration attempts. Please wait and try again.", 429);
       }
 
       if (
-        response.status === 409 ||
+        error.status === 409 ||
         providerError.includes("already_registered") ||
         providerError.includes("user_already_exists") ||
+        providerError.includes("email_exists") ||
         providerError.includes("already been registered")
       ) {
         return errorResponse(
@@ -142,14 +139,16 @@ export async function POST(request: Request) {
         );
       }
 
-      if (response.status === 400 || response.status === 422) {
+      if (error.status === 400 || error.status === 422) {
         return errorResponse("Registration details were rejected. Check them and try again.", 400);
       }
 
+      console.error("Supabase registration failed.", error);
       return errorResponse("Registration is temporarily unavailable.", 502);
     }
 
-    if (!result?.user?.id) {
+    if (!data.user?.id) {
+      console.error("Supabase registration returned no user.");
       return errorResponse("Registration is temporarily unavailable.", 502);
     }
 
@@ -160,7 +159,8 @@ export async function POST(request: Request) {
       },
       { status: 201 },
     );
-  } catch {
+  } catch (error) {
+    console.error("Supabase registration request failed.", error);
     return errorResponse("Registration is temporarily unavailable. Please try again.", 502);
   }
 }

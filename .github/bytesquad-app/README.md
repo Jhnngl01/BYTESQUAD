@@ -2,7 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## BYTESQUAD Registration
 
-Registration uses Supabase Auth. Copy `.env.example` to `.env.local` and set
+Registration uses the Supabase JavaScript client with Supabase Auth from a
+Next.js App Router route handler. Copy `.env.example` to `.env.local` and set
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Supabase project settings. Do
 not use a service-role key for public registration.
 

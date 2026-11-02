@@ -1,5 +1,21 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## BYTESQUAD Registration
+
+Registration uses Supabase Auth. Copy `.env.example` to `.env.local` and set
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Supabase project settings. Do
+not use a service-role key for public registration.
+
+Before enabling registration, apply
+`../../supabase/migrations/20261027000000_create_pending_registration_profiles.sql`
+to the Supabase project. The migration creates the profile table, enables RLS,
+and creates each profile with a database-assigned `pending` status when Supabase
+Auth creates a user.
+
+New passwords must be at least 12 characters. Configure Supabase Auth email
+confirmation and allowed redirect URLs in the Supabase dashboard to match the
+deployment.
+
 ## Getting Started
 
 First, run the development server:

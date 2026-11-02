@@ -1,7 +1,7 @@
 create table public.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
   full_name text not null default '',
-  status text not null default 'Pending',
+  status text not null default 'pending',
   created_at timestamptz not null default now()
 );
 
@@ -28,7 +28,7 @@ begin
   values (
     new.id,
     coalesce(nullif(btrim(new.raw_user_meta_data ->> 'full_name'), ''), ''),
-    'Pending'
+    'pending'
   );
 
   return new;

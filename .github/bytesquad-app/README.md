@@ -9,7 +9,7 @@ not use a service-role key for public registration.
 Before enabling registration, apply
 `../../supabase/migrations/20261027000000_create_pending_registration_profiles.sql`
 to the Supabase project. The migration creates the profile table, enables RLS,
-and creates each profile with a database-assigned `Pending` status when Supabase
+and creates each profile with a database-assigned `pending` status when Supabase
 Auth creates a user.
 
 New passwords must be at least 12 characters. Configure Supabase Auth email

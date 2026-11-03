@@ -14,3 +14,18 @@
 
 ### TC-03: Access Control
 - Expected Outcome: User Management screen is hidden from standard users.
+
+### TC-04: Password Reset
+- Expected Outcome: User triggers password reset and receives confirmation link or prompt.
+
+### TC-05: Supabase Auth & Database Sync
+- Expected Outcome: Created user record correctly maps to Supabase database.
+
+## 3. Test Execution Results
+
+| Test Case | Expected Outcome | Actual Result | Status |
+| :--- | :--- | :--- | :--- |
+| **TC-01: Form Validation** | Triggers error on empty fields or password under 12 characters. | HTML5 & frontend validation showed correct error messages. | **PASSED** <br> ![Screenshot 1](https://github.com/user-attachments/assets/0202b000-7deb-45e8-932a-88c06b16cd87) <br> ![Screenshot 2](https://github.com/user-attachments/assets/39616a79-ffdc-458a-9b08-f0fa1c8dda16) |
+| **TC-01: Account Submission** | Creates pending account in database. | Submission blocked due to missing local Supabase environment variables. | **FAILED / BLOCKED** <br> ![Screenshot 3](https://github.com/user-attachments/assets/5b76003b-8115-4eff-8a48-a9f2923cd4c1)
+
+

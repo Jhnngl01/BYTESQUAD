@@ -28,4 +28,11 @@
 | **TC-01: Form Validation** | Triggers error on empty fields or password under 12 characters. | HTML5 & frontend validation showed correct error messages. | **PASSED** <br> ![Screenshot 1](https://github.com/user-attachments/assets/0202b000-7deb-45e8-932a-88c06b16cd87) <br> ![Screenshot 2](https://github.com/user-attachments/assets/39616a79-ffdc-458a-9b08-f0fa1c8dda16) |
 | **TC-01: Account Submission** | Creates pending account in database. | Submission blocked due to missing local Supabase environment variables. | **FAILED / BLOCKED** <br> ![Screenshot 3](https://github.com/user-attachments/assets/5b76003b-8115-4eff-8a48-a9f2923cd4c1)
 
+## QA Execution Summary — 2026-11-04
 
+| Test Case | Result | Evidence |
+| :--- | :--- | :--- |
+| **TC-01: User Registration** | **PARTIAL — STATIC ONLY** | Form and API validation are present in [registration-form.tsx] and [register/route.ts]. A database trigger creates a Pending profile in [20261027000000_create_pending_registration_profiles.sql]. Account creation was not exercised; the inspected profile schema does not assign a `User` role. |
+| **TC-02: User Login & Supabase Auth Sync** | **FAIL — LOGIN ABSENT; SYNC STATIC ONLY** | The app root redirects to `/register` in [page.tsx]. No login form/route or runtime Auth-to-profile sync was found or tested. Static signup metadata-to-profile mapping is defined in [register/route.ts] and [20261027000000_create_pending_registration_profiles.sql]. |
+| **TC-04: Password Reset with Secure Email Tokens** | **FAIL — APPLICATION FLOW ABSENT** | [04_password_reset_tokens_migration.sql] defines token storage protections, but no reset UI/API, token generation/verification, email dispatch, or token-consumption flow was found. |
+| **Unauthenticated access / RLS** | **STATIC CHECK ONLY; RUNTIME NOT VERIFIED** | The profile migration enables RLS, revokes anon access, and limits authenticated reads to the matching user. The password-reset-token migration revokes access from anon/authenticated and grants it to `service_role`. These are static findings; no live policy probes were run. The role/permission migration’s tables need RLS and privilege review before relying on them. |

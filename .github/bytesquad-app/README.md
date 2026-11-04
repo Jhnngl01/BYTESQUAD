@@ -2,9 +2,11 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## BYTESQUAD Authentication
 
-Registration and sign-in use Supabase Auth. Copy `.env.example` to `.env.local`
-and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Supabase project
-settings. These values are read on the server; do not use a service-role key.
+Registration, sign-in, and password recovery use Supabase Auth. Copy
+`.env.example` to `.env.local` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+from the Supabase project settings. Set `APP_URL` to the app's origin (for
+example, `http://localhost:3000` locally and `https://your-domain.example` in
+production). These values are read on the server; do not use a service-role key.
 
 Before enabling registration, apply
 `../../supabase/migrations/20261027000000_create_pending_registration_profiles.sql`
@@ -22,6 +24,26 @@ The app uses `@supabase/ssr` for cookie-backed sessions and Next.js 16's
 `proxy.ts` convention to refresh them. Install dependencies with `npm install`
 before running the checks below.
 
+### Supabase Password Reset Setup
+
+In Supabase Authentication URL Configuration, set the Site URL to match
+`APP_URL` and add these Redirect URLs:
+
+- `http://localhost:3000/auth/confirm` for local development.
+- `https://your-domain.example/auth/confirm` for production, replacing the
+	example with the deployed app origin.
+
+Update the Reset Password email template to send the recovery token hash to the
+app callback:
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Reset password</a>
+```
+
+The callback accepts only `type=recovery`, verifies the token with Supabase,
+and redirects to the fixed `/reset-password` route. It does not accept a
+user-supplied redirect destination.
+
 ## Manual Authentication Checks
 
 There is no test framework configured. After setting the environment values,
@@ -38,6 +60,12 @@ applying the migration, and creating a test account in Supabase:
 6. To verify approved access, change the test profile's status to `approved`
 	through the trusted Supabase admin workflow, then sign in and confirm the
 	dashboard loads.
+7. Request a reset for a registered and an unregistered email; both should
+	display the same confirmation message.
+8. Use a valid email link in the same browser session to set a matching
+	12-to-128-character password, then sign in with the new password.
+9. Open an expired, already-used, or malformed recovery link; it should show
+	the invalid-link state and must not allow a password update.
 
 ## Getting Started
 

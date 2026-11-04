@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { signIn, type AuthActionState } from "../auth-actions";
 
 const initialState: AuthActionState = { error: null };
@@ -38,6 +39,11 @@ export default function LoginForm() {
           required
           type="password"
         />
+        <div className="mt-2 text-right">
+          <Link className="text-xs font-semibold text-[#183b32] underline underline-offset-4" href="/forgot-password">
+            Forgot password?
+          </Link>
+        </div>
       </div>
 
       {state.error && (

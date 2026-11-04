@@ -83,7 +83,17 @@ export async function updatePassword(
   try {
     const supabase = await createClient();
     const { data: { claims }, error: claimsError } = await supabase.auth.getClaims();
-    if (claimsError || typeof claims?.sub !== "string") {
+    const hasOtpRecoveryMethod =
+      Array.isArray(claims?.amr) &&
+      claims.amr.some(
+        (method) =>
+          typeof method === "object" &&
+          method !== null &&
+          "method" in method &&
+          method.method === "otp",
+      );
+
+    if (claimsError || typeof claims?.sub !== "string" || !hasOtpRecoveryMethod) {
       clearAuthCookies(cookieStore);
       return {
         error: "This reset link is invalid or expired. Request a new one to continue.",

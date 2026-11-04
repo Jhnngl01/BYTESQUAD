@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f0e7">
+  <title>Hope, Inc. ERP — Enterprise Resource Planning</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #183d33;
+      --muted: #68716a;
+      --forest: #193e33;
+      --lime: #d7e98a;
+      --clay: #a64f38;
+      --paper: #f5f4ec;
+      --mono: "DM Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: Inter, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-width: 0;
+      background-color: #f1f0e7;
+      background-image: radial-gradient(rgba(40, 62, 51, .12) .7px, transparent .7px);
+      background-size: 19px 19px;
+      color: #233e35;
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .site-header {
+      position: relative;
+      z-index: 1;
+      border-bottom: 1px solid rgba(25, 62, 51, .14);
+      background: rgba(245, 244, 236, .94);
+    }
+
+    .nav-wrap {
+      width: min(1328px, calc(100% - 64px));
+      min-height: 84px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--forest);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -.45px;
+      white-space: nowrap;
+    }
+
+    .logo-icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: var(--lime);
+      background: var(--forest);
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .nav-button {
+      min-height: 42px;
+      padding: 0 19px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+
+    .nav-signin { color: var(--forest); }
+    .nav-signin:hover { border-color: #c9cfc1; }
+    .nav-register { color: #fffaf3; background: var(--clay); }
+    .nav-register:hover, .primary-button:hover { background: #8f402d; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(70px, 9vw, 128px) 32px clamp(78px, 9vw, 120px);
+      color: #f7f6ef;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(215, 233, 138, .09), transparent 25%),
+        var(--forest);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 430px;
+      height: 430px;
+      top: -210px;
+      right: -100px;
+      border: 1px solid rgba(226, 238, 189, .15);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .hero-content { width: min(1328px, 100%); margin: 0 auto; position: relative; z-index: 1; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 24px;
+      color: var(--lime);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+    }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+
+    h1 {
+      max-width: 970px;
+      margin: 0;
+      color: #f7f6ef;
+      font-size: clamp(48px, 7.5vw, 100px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -.055em;
+    }
+
+    .headline-line { display: block; }
+    .headline-accent { color: var(--lime); }
+
+    .hero-copy {
+      max-width: 690px;
+      margin: 27px 0 32px;
+      color: rgba(248, 247, 239, .82);
+      font-size: clamp(16px, 1.6vw, 20px);
+      line-height: 1.75;
+    }
+
+    .hero-actions { display: flex; align-items: center; gap: 12px; }
+
+    .hero-actions a {
+      min-height: 54px;
+      padding: 0 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+
+    .primary-button { color: #fffaf3; background: var(--clay); }
+    .primary-button:hover { color: #fff; }
+    .secondary-button { color: #f7f6ef; border-color: rgba(247, 246, 239, .5) !important; }
+    .secondary-button:hover { color: var(--forest); background: var(--lime); border-color: var(--lime) !important; }
+
+    .modules { padding: 80px 32px 88px; }
+    .modules-inner { width: min(1328px, 100%); margin: 0 auto; }
+    .modules-heading { margin: 0 0 32px; }
+    .eyebrow {
+      margin: 0 0 11px;
+      color: var(--clay);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+    }
+
+    .modules-heading h2 {
+      margin: 0 0 9px;
+      color: var(--forest);
+      font-size: clamp(28px, 3.2vw, 42px);
+      line-height: 1.15;
+      letter-spacing: -1.5px;
+    }
+
+    .modules-heading > p:last-child { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .module-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+    .module-card {
+      min-height: 190px;
+      padding: 21px 19px;
+      border: 1px solid #deddd3;
+      background: rgba(250, 249, 244, .92);
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .module-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(166, 79, 56, .5);
+      box-shadow: 0 12px 28px rgba(31, 47, 36, .08);
+    }
+
+    .module-icon {
+      width: 31px;
+      height: 31px;
+      margin-bottom: 20px;
+      display: grid;
+      place-items: center;
+      color: var(--clay);
+      background: #f0e5dc;
+      font: 600 11px var(--mono);
+    }
+
+    .module-card h3 { margin: 0 0 8px; color: var(--forest); font-size: 15px; letter-spacing: -.2px; }
+    .module-card p { margin: 0; color: #70766e; font-size: 12px; line-height: 1.65; }
+
+    .site-footer {
+      padding: 23px 24px;
+      border-top: 1px solid rgba(25, 62, 51, .14);
+      color: #777b70;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 1100px) {
+      .hero { padding-top: 88px; padding-bottom: 90px; }
+      .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      .nav-wrap { width: calc(100% - 36px); min-height: 72px; gap: 12px; }
+      .brand { gap: 7px; font-size: 15px; }
+      .logo-icon { width: 30px; height: 30px; }
+      .nav-actions { gap: 4px; }
+      .nav-button { min-height: 38px; padding: 0 11px; font-size: 12px; }
+      .hero { padding: 66px 20px 70px; }
+      .status { margin-bottom: 20px; font-size: 10px; letter-spacing: .55px; }
+      h1 { font-size: clamp(43px, 11vw, 66px); letter-spacing: -.05em; }
+      .hero-copy { margin: 22px 0 26px; font-size: 16px; }
+      .hero-actions { align-items: stretch; flex-direction: column; gap: 9px; }
+      .hero-actions a { width: 100%; min-height: 50px; }
+      .modules { padding: 56px 20px 64px; }
+      .modules-heading { margin-bottom: 24px; }
+      .modules-heading h2 { font-size: 29px; letter-spacing: -1px; }
+      .module-grid { grid-template-columns: 1fr; gap: 10px; }
+      .module-card { min-height: 0; padding: 18px; }
+      .module-icon { margin-bottom: 13px; }
+    }
+
+    @media (max-width: 360px) {
+      .nav-wrap { width: calc(100% - 24px); }
+      .brand { font-size: 14px; }
+      .nav-button { padding: 0 8px; font-size: 11px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-wrap" aria-label="Main navigation">
+      <a class="brand" href="#" aria-label="Hope, Inc. ERP home">
+        <span class="logo-icon">H</span>
+        <span>Hope, Inc. ERP</span>
+      </a>
+      <div class="nav-actions">
+        <a class="nav-button nav-signin" href="../login.html">Sign In</a>
+        <a class="nav-button nav-register" href="../register.html">Register</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <p class="status"><span class="status-dot" aria-hidden="true"></span>Hope, Inc. ERP — four core modules</p>
+        <h1 id="hero-title">
+          <span class="headline-line">Run your entire business</span>
+          <span class="headline-line">with <span class="headline-accent">confidence.</span></span>
+        </h1>
+        <p class="hero-copy">Hope, Inc. ERP brings Customer Management, Product Management, Human Resources, and Sales together in one platform for your team.</p>
+        <div class="hero-actions">
+          <a class="primary-button" href="../login.html">Sign In to Dashboard <span aria-hidden="true">→</span></a>
+          <a class="secondary-button" href="../register.html">Register</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="modules" aria-labelledby="modules-title">
+      <div class="modules-inner">
+        <div class="modules-heading">
+          <p class="eyebrow">One workspace. Four core modules.</p>
+          <h2 id="modules-title">Everything your team needs to keep moving.</h2>
+          <p>Manage everyday operations with a unified system designed for your whole organization.</p>
+        </div>
+        <div class="module-grid">
+          <article class="module-card">
+            <div class="module-icon" aria-hidden="true">01</div>
+            <h3>Customer Management</h3>
+            <p>Keep leads, accounts, contacts, and conversations together.</p>
+          </article>
+          <article class="module-card">
+            <div class="module-icon" aria-hidden="true">02</div>
+            <h3>Product Management</h3>
+            <p>Organize your catalog, pricing, stock, and categories.</p>
+          </article>
+          <article class="module-card">
+            <div class="module-icon" aria-hidden="true">03</div>
+            <h3>Human Resources</h3>
+            <p>Manage employee records, attendance, leave, and teams.</p>
+          </article>
+          <article class="module-card">
+            <div class="module-icon" aria-hidden="true">04</div>
+            <h3>Sales Management</h3>
+            <p>Track quotes, orders, invoices, and sales performance.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">© 2026 Hope, Inc. ERP System · All rights reserved</footer>
+</body>
+</html>

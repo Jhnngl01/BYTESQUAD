@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Create your BYTESQUAD account",
-  description: "Register for BYTESQUAD and request account approval.",
+  title: "BYTESQUAD",
+  description: "Access the BYTESQUAD project workspace.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

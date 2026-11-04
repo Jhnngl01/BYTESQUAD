@@ -1,3 +1,4 @@
+import Link from "next/link";
 import RegistrationForm from "../components/registration-form";
 
 export default function RegisterPage() {
@@ -54,6 +55,12 @@ export default function RegisterPage() {
               while it awaits approval.
             </p>
             <RegistrationForm />
+            <p className="mt-6 text-sm text-[#59675d]">
+              Already registered?{" "}
+              <Link className="font-semibold text-[#183b32] underline underline-offset-4" href="/login">
+                Sign in
+              </Link>
+            </p>
           </div>
         </section>
       </div>

@@ -1,20 +1,43 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## BYTESQUAD Registration
+## BYTESQUAD Authentication
 
-Registration uses Supabase Auth. Copy `.env.example` to `.env.local` and set
-`SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Supabase project settings. Do
-not use a service-role key for public registration.
+Registration and sign-in use Supabase Auth. Copy `.env.example` to `.env.local`
+and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Supabase project
+settings. These values are read on the server; do not use a service-role key.
 
 Before enabling registration, apply
 `../../supabase/migrations/20261027000000_create_pending_registration_profiles.sql`
 to the Supabase project. The migration creates the profile table, enables RLS,
-and creates each profile with a database-assigned `Pending` status when Supabase
-Auth creates a user.
+and creates each profile with a database-assigned `pending` status when Supabase
+Auth creates a user. Users can sign in while pending, but only profiles whose
+status is `approved` can access `/dashboard`; pending and unknown statuses are
+sent to `/pending`.
 
 New passwords must be at least 12 characters. Configure Supabase Auth email
 confirmation and allowed redirect URLs in the Supabase dashboard to match the
 deployment.
+
+The app uses `@supabase/ssr` for cookie-backed sessions and Next.js 16's
+`proxy.ts` convention to refresh them. Install dependencies with `npm install`
+before running the checks below.
+
+## Manual Authentication Checks
+
+There is no test framework configured. After setting the environment values,
+applying the migration, and creating a test account in Supabase:
+
+1. Sign in with valid credentials for a `pending` profile. The app should show
+	the approval page, not the dashboard.
+2. Sign in with an incorrect email/password combination. The form should show
+	a generic error without revealing whether the account exists.
+3. Open `/dashboard` in a signed-out browser. It should redirect to `/login`.
+4. Sign in, refresh the page, and revisit `/dashboard` to verify the session
+	persists.
+5. Sign out, then revisit `/dashboard`; it should redirect to `/login`.
+6. To verify approved access, change the test profile's status to `approved`
+	through the trusted Supabase admin workflow, then sign in and confirm the
+	dashboard loads.
 
 ## Getting Started
 

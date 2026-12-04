@@ -2,6 +2,20 @@
 
 Hope, Inc. ERP is a browser-based business dashboard for viewing and managing company operations. The project includes a public homepage, sign-in and account recovery screens, and an authenticated workspace for business data. Supabase provides authentication and the backend services used by the dashboard.
 
+## Project information
+
+- **Course:** Information Management 1
+- **Project:** Hope, Inc. ERP
+- **Group:** BYTE SQUAD
+
+## Team
+
+- **Scrum Master:** Juanillo, John Angelo D.
+- **UI Design:** Gavito, Christian James V.
+- **Developer:** Galariana, Jhon Dave T.
+- **DB Admin:** Mabato, Rawicz R.
+- **Tester:** Aguilar, Josh Philip B.
+
 ## Project structure
 
 - `homepage/` — public landing page and the starting page for local development.

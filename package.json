@@ -1,0 +1,15 @@
+{
+  "name": "bytesquad",
+  "version": "1.0.0",
+  "description": "Hope Inc. ERP local development server",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --open /homepage/",
+    "test:permissions": "node --test Dashboard/auth.test.js Dashboard/dashboard-admin.test.js supabase/functions/manage-erp-users/authorization.test.js"
+  },
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.3.8"
+  },
+  "private": true
+}

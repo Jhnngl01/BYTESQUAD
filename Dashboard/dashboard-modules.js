@@ -602,6 +602,17 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "organization" && organizationType === "jobs") {
+      const result = throwIfError(await client.rpc("update_erp_job", {
+        p_jobcode: String(keys.jobcode ?? "").trim(),
+        p_jobdesc: updates.jobdesc
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "departments") {
       const result = throwIfError(await client.rpc("update_erp_department", {
         p_deptcode: String(keys.deptcode ?? "").trim(),
@@ -687,6 +698,17 @@
       throw new TypeError("All required record keys must be provided.");
     }
 
+    if (moduleKey === "organization" && organizationType === "jobs") {
+      const result = throwIfError(await client.rpc("create_erp_job", {
+        p_jobcode: record.jobcode,
+        p_jobdesc: record.jobdesc
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job was not created.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "departments") {
       const result = throwIfError(await client.rpc("create_erp_department", {
         p_deptcode: record.deptcode,
@@ -751,7 +773,11 @@
     const canRead = await hasModulePermission(client, config.permission, "read", true);
     const canUpdate = await hasModulePermission(client, config.permission, "update", true);
     const canDelete = await hasModulePermission(client, config.permission, "delete", true);
-    if (moduleKey === "products") {
+    if (moduleKey === "organization" && ["jobs", "departments"].includes(organizationType)) {
+      if (!canRead || !canDelete) {
+        throw new Error(`You need read and delete permission to remove ${organizationType} records.`);
+      }
+    } else if (moduleKey === "products") {
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to remove ${moduleKey} records.`);
       }
@@ -761,6 +787,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "organization" && organizationType === "jobs") {
+      const result = throwIfError(await client.rpc("soft_delete_erp_job", {
+        p_jobcode: String(keys.jobcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job was not removed.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "departments") {
       const result = throwIfError(await client.rpc("soft_delete_erp_department", {
         p_deptcode: String(keys.deptcode ?? "").trim()
@@ -821,7 +857,11 @@
     const canRead = await hasModulePermission(client, config.permission, "read", true);
     const canUpdate = await hasModulePermission(client, config.permission, "update", true);
     const canDelete = await hasModulePermission(client, config.permission, "delete", true);
-    if (moduleKey === "products") {
+    if (moduleKey === "organization" && ["jobs", "departments"].includes(organizationType)) {
+      if (!canRead || !canDelete) {
+        throw new Error(`You need read and delete permission to restore ${organizationType} records.`);
+      }
+    } else if (moduleKey === "products") {
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to restore ${moduleKey} records.`);
       }
@@ -831,6 +871,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "organization" && organizationType === "jobs") {
+      const result = throwIfError(await client.rpc("restore_erp_job", {
+        p_jobcode: String(keys.jobcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job was not restored.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "departments") {
       const result = throwIfError(await client.rpc("restore_erp_department", {
         p_deptcode: String(keys.deptcode ?? "").trim()

@@ -240,6 +240,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_department", "update_erp_department", "soft_delete_erp_department", "restore_erp_department"].includes(name)) {
         return { data: { deptcode: args.p_deptcode }, error: null };
       }
+      if (["create_erp_job", "update_erp_job", "soft_delete_erp_job", "restore_erp_job"].includes(name)) {
+        return { data: { jobcode: args.p_jobcode }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -1110,6 +1113,57 @@ test("organization switches between the verified department and job directories"
   await assert.rejects(
     api.writeRecord(client, "organization", "jobs", { jobcode: "MGR" }, { jobcode: "NEW" }),
     /cannot be edited/
+  );
+});
+
+test("job CRUD routes through trusted permission RPCs", async () => {
+  const permitted = createHarness({
+    rows: { job: [{ jobcode: "MGR", jobdesc: "Manager", is_deleted: false }] }
+  });
+
+  await permitted.api.createRecord(permitted.client, "organization", "jobs", {
+    jobcode: "CLRK",
+    jobdesc: "Clerk"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_job").args), {
+    p_jobcode: "CLRK",
+    p_jobdesc: "Clerk"
+  });
+
+  await permitted.api.writeRecord(permitted.client, "organization", "jobs", { jobcode: "MGR" }, {
+    jobdesc: "Senior Manager"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_job").args), {
+    p_jobcode: "MGR",
+    p_jobdesc: "Senior Manager"
+  });
+
+  await permitted.api.markRecordInactive(permitted.client, "organization", "jobs", { jobcode: "MGR" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "soft_delete_erp_job").args), {
+    p_jobcode: "MGR"
+  });
+
+  await permitted.api.restoreRecord(permitted.client, "organization", "jobs", { jobcode: "MGR" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "restore_erp_job").args), {
+    p_jobcode: "MGR"
+  });
+
+  const deniedCreate = createHarness({ permissions: { "jobs:create": false } });
+  await assert.rejects(
+    deniedCreate.api.createRecord(deniedCreate.client, "organization", "jobs", {
+      jobcode: "DEV", jobdesc: "Developer"
+    }),
+    /do not have create permission/
+  );
+  const deniedUpdate = createHarness({ permissions: { "jobs:update": false } });
+  await assert.rejects(
+    deniedUpdate.api.writeRecord(deniedUpdate.client, "organization", "jobs", { jobcode: "MGR" }, { jobdesc: "Denied" }),
+    /do not have update permission/
+  );
+  const deniedDelete = createHarness({ permissions: { "jobs:delete": false } });
+  await assert.rejects(
+    deniedDelete.api.markRecordInactive(deniedDelete.client, "organization", "jobs", { jobcode: "MGR" }),
+    /read and delete permission/
   );
 });
 

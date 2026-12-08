@@ -852,7 +852,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
     const moduleSectionTabs = {
       people: [
         { view: "people", label: "Employees" },
-        { view: "organization", organizationType: "jobs", label: "Jobs" },
+        { view: "organization", organizationType: "jobs", label: "Job Management" },
         { view: "organization", organizationType: "departments", label: "Department Management" }
       ],
       sales: [
@@ -2121,7 +2121,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       users: { key: "name", ascending: true }
     };
     const activeSectionTitle = () => activeView === "organization"
-      ? organizationType === "jobs" ? "Jobs" : "Department Management"
+      ? organizationType === "jobs" ? "Job Management" : "Department Management"
       : activeView === "people" ? "Employees"
         : datasets[activeView].title;
     const moduleToolbarTitle = () => ({
@@ -2139,7 +2139,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       document.querySelector("#module-date-to-label").textContent = activeView === "people" ? "Hire date to" : "To";
     };
     const addActionLabel = () => activeView === "organization"
-      ? organizationType === "jobs" ? "Add Job" : "Add Department"
+      ? organizationType === "jobs" ? "Add Job Position" : "Add Department"
       : ({
           customers: "Add Customer",
           products: "Add Product",

@@ -166,3 +166,16 @@ During Sprint 2 execution, all 37 automated test cases in `Dashboard/sprint2-hr.
 
 ### Fix Verification Log
 * **Verification Status:** Passed (`37/37` tests passing in `Dashboard/sprint2-hr.test.js`). No open Sprint 2 defects require retesting.
+
+## 14. Sales Transactions and Line Items Test Cases
+
+| Test ID | Scenario / Objective | Preconditions | Test Steps | Expected Result | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **TC-SALE-01** | Create a valid sale transaction header | User has `sales:create` permission; `sales` store is initialized. | Call `createRecord(client, "sales", "", { transno: "T0001", salesdate: "2025-01-02", custno: "C1", empno: "E1" })`. | Sale header `{ is_deleted: false, transno: "T0001", salesdate: "2025-01-02", custno: "C1", empno: "E1" }` is persisted in `sales`. | Pass |
+| **TC-SALE-02** | Filter out inactive customers and products from sale pickers | Active (`is_deleted: false`) and inactive (`is_deleted: true`) records exist in `customer` and `product`. | Load active customer and product lists via `load(client, "customers", state())` and `load(client, "products", state())`. | Only active records (`total === 1` each) are returned; inactive customers and products are excluded. | Pass |
+| **TC-SALE-03** | Validate required transaction number, 8-character limit, and valid sale dates | User has `sales:create` permission. | Attempt to create sales with blank `transno`, invalid date `"2025-02-30"`, and 9-character `transno`. | Rejected with `required`, `valid date`, and `8 characters or fewer` validation errors respectively. | Pass |
+| **TC-SALE-04** | Reject negative sale line quantities and enforce numeric bounds (`0` to `99999999.99`) | User has `salesdetail:create` permission. | Attempt `quantity: -0.01` and `100000000`, then insert boundary values `0` and `99999999.99`. | Out-of-range values are rejected (`between 0 and 99999999.99`), while `0` and `99999999.99` persist in `salesdetail`. | Pass |
+| **TC-SALE-05** | Reject sale line quantities with more than two decimal places | User has `salesdetail:create` permission. | Attempt to insert a `salesdetail` record with `quantity: 1.234`. | Request is rejected with an `up to 2 decimal places` validation error. | Pass |
+| **TC-SALE-06** | Display customer, employee, and line items in the sales list | Sale `T1` exists with linked `customer`, `employee`, and `salesdetail` product records. | Call `load(client, "sales", state())`. | Sales list returns `total === 1` displaying customer name (`"Customer One"`), employee, and line-item product description (`"Widget"`). | Pass |
+| **TC-SALE-07** | Select effective product unit price as of the sale date | Sale `T1` dated `"2025-02-01"` has `quantity: 2` of `P1`; price history has `$5` (`2025-01-01`) and `$9` (`2025-03-01`). | Calculate sale total via `load(client, "reports", state({ reportType: "topSales" }))`. | Line total uses the `"2025-01-01"` price (`$5 × 2 = $10.00`), ignoring the future `"2025-03-01"` price. | Pass |
+| **TC-SALE-08** | Enforce `sales` visibility permission before querying transactions | User is authenticated; `sales` permission is `false`. | Attempt to call `load(client, "sales", state())`. | Request is rejected with a `sales module` permission error and no query is sent to the `sales` table. | Pass |

@@ -6,13 +6,17 @@ Registration, sign-in, and password recovery use Supabase Auth. Copy
 `.env.example` to `.env.local` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY`
 from the Supabase project settings. Set `APP_URL` to the app's origin (for
 example, `http://localhost:3000` locally and `https://your-domain.example` in
-production). These values are read on the server; do not use a service-role key.
+production). These values are read on the server.
 
-Before enabling registration, apply
+Before enabling registration and User Management, apply
 `../../supabase/migrations/20261027000000_create_pending_registration_profiles.sql`
-to the Supabase project. The migration creates the profile table, enables RLS,
-and creates each profile with a database-assigned `pending` status when Supabase
-Auth creates a user. Users can sign in while pending, but only profiles whose
+and `../../supabase/migrations/20261208000000_add_user_management_profiles.sql`
+to the Supabase project. The migrations create the profile table, enable RLS,
+assign pending status and the regular `user` role to new accounts, and add
+username/account-status fields for administration.
+
+Set `SUPABASE_SERVICE_ROLE_KEY` only in trusted server environment variables.
+The key must never be exposed to browser code or `NEXT_PUBLIC_*` variables. Users can sign in while pending, but only profiles whose
 status is `approved` can access `/dashboard`; pending and unknown statuses are
 sent to `/pending`.
 

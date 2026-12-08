@@ -148,6 +148,17 @@ export async function signIn(
       await supabase.auth.signOut();
       return { error: "Sign-in is temporarily unavailable. Please try again." };
     }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("account_status")
+      .eq("user_id", claims.sub)
+      .maybeSingle();
+
+    if (profile?.account_status === "blocked") {
+      await supabase.auth.signOut();
+      return { error: "This account is blocked. Contact an administrator for help." };
+    }
   } catch {
     return { error: "Sign-in is temporarily unavailable. Please try again." };
   }

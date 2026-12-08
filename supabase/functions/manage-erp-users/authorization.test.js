@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorizeAccountChange, canViewAccount } from "./authorization.js";
+import {
+  authorizeAccountChange,
+  authorizePermissionManagement,
+  canViewAccount,
+  modulePermissionKeys,
+  permissionBundleError
+} from "./authorization.js";
 
 const ownerContext = {
   callerId: "owner-id",
@@ -11,6 +17,44 @@ const ownerContext = {
 test("Super Admin can assign Admin or User to an ordinary account", () => {
   assert.equal(authorizeAccountChange("superadmin", "user", { role: true, status: false }).allowed, true);
   assert.equal(authorizeAccountChange("superadmin", "admin", { role: true, status: false }).allowed, true);
+});
+
+test("module-right management follows the Admin and Super Admin target hierarchy", () => {
+  assert.equal(authorizePermissionManagement("admin", "user").allowed, true);
+  assert.equal(authorizePermissionManagement("admin", "admin").allowed, false);
+  assert.equal(authorizePermissionManagement("admin", "superadmin").allowed, false);
+  assert.equal(authorizePermissionManagement("superadmin", "user").allowed, true);
+  assert.equal(authorizePermissionManagement("superadmin", "admin").allowed, true);
+  assert.equal(authorizePermissionManagement("superadmin", "superadmin").allowed, false);
+  assert.equal(authorizePermissionManagement("superadmin", "user", {
+    callerId: "same-id",
+    targetId: "same-id"
+  }).allowed, false);
+  assert.equal(authorizePermissionManagement("user", "user").allowed, false);
+});
+
+test("permission bundles require every supported module and valid independent actions", () => {
+  const permissions = modulePermissionKeys.map((module_key) => ({
+    module_key,
+    can_read: module_key === "customers",
+    can_create: module_key === "customers",
+    can_update: false,
+    can_delete: false
+  }));
+  assert.equal(permissionBundleError(permissions), null);
+  assert.match(permissionBundleError(permissions.slice(1)), /every supported module/);
+  assert.match(permissionBundleError([...permissions, permissions[0]]), /every supported module/);
+
+  const invalidWrite = permissions.map((permission) => ({ ...permission }));
+  invalidWrite[0].can_read = false;
+  invalidWrite[0].can_create = true;
+  assert.match(permissionBundleError(invalidWrite), /Read permission is required/);
+
+  const invalidReportWrite = permissions.map((permission) => ({ ...permission }));
+  const reportPermission = invalidReportWrite.find((permission) => permission.module_key === "report_top_sales");
+  reportPermission.can_read = true;
+  reportPermission.can_update = true;
+  assert.match(permissionBundleError(invalidReportWrite), /Reports access is read-only/);
 });
 
 test("ordinary Super Admin cannot view or change other Super Admin accounts", () => {

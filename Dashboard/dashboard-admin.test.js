@@ -9,26 +9,36 @@ const directory = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(directory, "dashboard-admin.js"), "utf8");
 
 function createAdminApi() {
-  const window = {};
+  const window = { confirm: () => true };
   vm.runInNewContext(source, { window, Object, Array, Set, RegExp, Error, TypeError });
   return window.HopeDashboardAdmin;
 }
 
 function createAdminRoot() {
   const elements = new Map();
+  const listeners = new Map();
   return {
     querySelector(selector) {
       if (!elements.has(selector)) {
         elements.set(selector, {
           dataset: {},
-          addEventListener() {},
+          addEventListener(eventName, handler) {
+            const elementListeners = listeners.get(selector) ?? new Map();
+            const eventHandlers = elementListeners.get(eventName) ?? [];
+            eventHandlers.push(handler);
+            elementListeners.set(eventName, eventHandlers);
+            listeners.set(selector, elementListeners);
+          },
           setAttribute() {},
           querySelectorAll() { return []; }
         });
       }
       return elements.get(selector);
     },
-    elements
+    elements,
+    dispatch(selector, eventName, event) {
+      for (const handler of listeners.get(selector)?.get(eventName) ?? []) handler(event);
+    }
   };
 }
 
@@ -50,14 +60,6 @@ test("admin access follows the Super Admin, Admin, User hierarchy", () => {
   assert.equal(api.canManageAccount("admin", "user"), true);
   assert.equal(api.canManageAccount("admin", "admin"), false);
   assert.equal(api.canManageAccount("user", "user"), false);
-});
-
-test("only the Primary Super Admin can manage another Super Admin account", () => {
-  const api = createAdminApi();
-  assert.equal(api.canManageAccount("superadmin", "superadmin"), false);
-  assert.equal(api.canManageAccount("superadmin", "superadmin", {
-    isPrimarySuperAdmin: true
-  }), true);
   assert.equal(api.canManageAccount("superadmin", "superadmin", {
     isPrimarySuperAdmin: true,
     isSelf: true
@@ -68,6 +70,14 @@ test("only the Primary Super Admin can manage another Super Admin account", () =
   }), false);
   assert.equal(api.canManageAccount("admin", "superadmin", {
     isPrimarySuperAdmin: true
+  }), false);
+  assert.equal(api.canManageUserPermissions("admin", "user"), true);
+  assert.equal(api.canManageUserPermissions("admin", "admin"), false);
+  assert.equal(api.canManageUserPermissions("superadmin", "admin"), true);
+  assert.equal(api.canManageUserPermissions("superadmin", "superadmin"), false);
+  assert.equal(api.canManageUserPermissions("superadmin", "user", {
+    callerId: account.id,
+    targetId: account.id
   }), false);
 });
 
@@ -161,6 +171,128 @@ test("permission groups expose reference-style rights and report-specific contro
   ]) {
     assert(allItems.includes(label), `Expected a permission control for ${label}`);
   }
+});
+
+test("module All and None change only that module and expose partial selection", () => {
+  const api = createAdminApi();
+  const permissions = Object.fromEntries(api.permissionKeys.map((key) => [key, {
+    can_read: false,
+    can_create: false,
+    can_update: false,
+    can_delete: false
+  }]));
+  permissions.products.can_read = true;
+
+  api.applyPermissionGroup(permissions, "customers", "all");
+  assert.equal(api.permissionGroupSelection("customers", permissions), "all");
+  assert.deepEqual(JSON.parse(JSON.stringify(permissions.customers)), {
+    can_read: true,
+    can_create: true,
+    can_update: true,
+    can_delete: true
+  });
+  assert.equal(permissions.products.can_read, true);
+
+  permissions.customers.can_update = false;
+  assert.equal(api.permissionGroupSelection("customers", permissions), "partial");
+  api.applyPermissionGroup(permissions, "customers", "none");
+  assert.equal(api.permissionGroupSelection("customers", permissions), "none");
+  assert.deepEqual(JSON.parse(JSON.stringify(permissions.customers)), {
+    can_read: false,
+    can_create: false,
+    can_update: false,
+    can_delete: false
+  });
+  assert.equal(permissions.products.can_read, true);
+});
+
+test("Rights actions are offered only for accounts within the Admin and Super Admin scopes", async () => {
+  const targetUser = { ...account };
+  const targetAdmin = { ...account, id: "223e4567-e89b-42d3-a456-426614174001", email: "admin@example.test", role: "admin" };
+  const rights = Object.fromEntries(createAdminApi().permissionKeys.map((key) => [key, {
+    can_read: false,
+    can_create: false,
+    can_update: false,
+    can_delete: false
+  }]));
+  const client = {
+    functions: {
+      async invoke(_name, options) {
+        if (options.body.action === "get-permissions") return { data: { permissions: rights }, error: null };
+        return { data: { users: [targetUser, targetAdmin], page: 1, hasMore: false }, error: null };
+      }
+    }
+  };
+
+  for (const role of ["admin", "superadmin"]) {
+    const api = createAdminApi();
+    const root = createAdminRoot();
+    api.initializeView({ root, client, role, currentUserId: "323e4567-e89b-42d3-a456-426614174002", notify() {} });
+    api.openView();
+    await new Promise((resolve) => setImmediate(resolve));
+    const rows = root.elements.get("#admin-accounts-body").innerHTML;
+    assert.match(rows, /data-admin-rights="true"/);
+    assert.equal(root.elements.get("#admin-permissions-tab").hidden, false);
+    const adminRow = rows.split("<tr>").find((row) => row.includes("admin@example.test"));
+    assert.ok(adminRow);
+    if (role === "admin") assert.doesNotMatch(adminRow, /data-admin-rights="true"/);
+    else assert.match(adminRow, /data-admin-rights="true"/);
+  }
+});
+
+test("Rights opens for the selected user and Cancel discards unsaved module changes", async () => {
+  const api = createAdminApi();
+  const root = createAdminRoot();
+  const rights = Object.fromEntries(api.permissionKeys.map((key) => [key, {
+    can_read: false,
+    can_create: false,
+    can_update: false,
+    can_delete: false
+  }]));
+  let saveRequests = 0;
+  const client = {
+    functions: {
+      async invoke(_name, options) {
+        if (options.body.action === "get-permissions") return { data: { permissions: rights }, error: null };
+        if (options.body.action === "save-permissions") saveRequests += 1;
+        return { data: { users: [account], page: 1, hasMore: false }, error: null };
+      }
+    }
+  };
+
+  api.initializeView({
+    root,
+    client,
+    role: "admin",
+    currentUserId: "223e4567-e89b-42d3-a456-426614174001",
+    notify() {}
+  });
+  api.openView();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const rightsButton = { dataset: { userId: account.id } };
+  root.dispatch("#admin-accounts-body", "click", {
+    target: { closest: (selector) => selector === "[data-admin-rights]" ? rightsButton : null }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(root.elements.get("#admin-permissions-panel").hidden, false);
+  assert.match(root.elements.get("#admin-permission-user-info").textContent, /Hope User.*user@example\.test/);
+
+  const allButton = { dataset: { permissionGroupKey: "customers", permissionGroupAction: "all" } };
+  root.dispatch("#admin-permission-groups", "click", {
+    target: { closest: (selector) => selector === "[data-permission-group-action]" ? allButton : null }
+  });
+  assert.match(root.elements.get("#admin-permission-groups").innerHTML, /data-permission-selection="all"/);
+
+  root.dispatch("#admin-permission-cancel", "click", { target: root.elements.get("#admin-permission-cancel") });
+  assert.equal(root.elements.get("#admin-permissions-panel").hidden, true);
+  assert.equal(saveRequests, 0);
+
+  root.dispatch("#admin-accounts-body", "click", {
+    target: { closest: (selector) => selector === "[data-admin-rights]" ? rightsButton : null }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(root.elements.get("#admin-permission-groups").innerHTML, /data-permission-selection="none"/);
 });
 
 test("the Primary Super Admin can see and change another Super Admin, not themselves", async () => {
@@ -364,55 +496,56 @@ test("account updates only submit role or status changes", async () => {
   await assert.rejects(api.updateAccount(client, account.id, { email: "other@example.test" }), /Only account role and status/);
 });
 
-test("module permissions use the protected table and superadmin RPC", async () => {
+test("module permissions load and save through the protected management function", async () => {
   const api = createAdminApi();
   const calls = [];
+  const storedPermissions = Object.fromEntries(api.permissionKeys.map((moduleKey) => [moduleKey, {
+    can_read: moduleKey === "sales",
+    can_create: false,
+    can_update: moduleKey === "sales",
+    can_delete: false
+  }]));
   const client = {
-    from(table) {
-      calls.push({ table });
-      return {
-        select(columns) {
-          calls[calls.length - 1].columns = columns;
-          return this;
-        },
-        eq(field, value) {
-          calls[calls.length - 1].filter = [field, value];
-          return Promise.resolve({
-            data: [{ module_key: "sales", can_read: true, can_create: false, can_update: true, can_delete: false }],
-            error: null
-          });
+    functions: {
+      async invoke(name, options) {
+        calls.push({ name, options });
+        if (options.body.action === "get-permissions") {
+          return { data: { permissions: storedPermissions }, error: null };
         }
-      };
-    },
-    async rpc(name, args) {
-      calls.push({ name, args });
-      return { error: null };
+        return { data: { permissions: options.body.permissions, changes: 1 }, error: null };
+      }
     }
   };
 
   const permissions = await api.loadModulePermissions(client, account.id);
-  await api.saveModulePermission(client, account.id, "sales", permissions.sales);
+  const saved = await api.saveModulePermission(client, account.id, "sales", {
+    ...permissions.sales,
+    can_delete: true
+  });
 
-  assert.equal(calls[0].table, "erp_module_permissions");
-  assert.equal(calls[0].columns, "module_key,can_read,can_create,can_update,can_delete");
-  assert.deepEqual(calls[0].filter, ["user_id", account.id]);
+  assert.equal(calls[0].name, "manage-erp-users");
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), {
+    action: "get-permissions",
+    userId: account.id
+  });
   assert.deepEqual(JSON.parse(JSON.stringify(permissions.sales)), {
     can_read: true,
     can_create: false,
     can_update: true,
     can_delete: false
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[1])), {
-    name: "set_erp_module_permissions",
-    args: {
-      p_user_id: account.id,
-      p_module_key: "sales",
-      p_can_read: true,
-      p_can_create: false,
-      p_can_update: true,
-      p_can_delete: false
-    }
+  assert.equal(calls[1].options.body.action, "get-permissions");
+  assert.equal(calls[2].name, "manage-erp-users");
+  assert.equal(calls[2].options.body.action, "save-permissions");
+  assert.equal(calls[2].options.body.userId, account.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[2].options.body.permissions.find((row) => row.module_key === "sales"))), {
+    module_key: "sales",
+    can_read: true,
+    can_create: false,
+    can_update: true,
+    can_delete: true
   });
+  assert.equal(saved.changes, 1);
 });
 
 test("permission bundle save sends all granular keys in one atomic RPC payload", async () => {
@@ -425,22 +558,26 @@ test("permission bundle save sends all granular keys in one atomic RPC payload",
   }]));
   let call;
   const client = {
-    async rpc(name, args) {
-      call = { name, args };
-      return { error: null };
+    functions: {
+      async invoke(name, options) {
+        call = { name, options };
+        return { data: { permissions: options.body.permissions, changes: 2 }, error: null };
+      }
     }
   };
 
-  await api.savePermissionBundle(client, account.id, permissions);
+  const result = await api.savePermissionBundle(client, account.id, permissions);
 
-  assert.equal(call.name, "set_erp_module_permissions_batch");
-  assert.equal(call.args.p_user_id, account.id);
-  assert.equal(call.args.p_permissions.length, api.permissionKeys.length);
+  assert.equal(call.name, "manage-erp-users");
+  assert.equal(call.options.body.action, "save-permissions");
+  assert.equal(call.options.body.userId, account.id);
+  assert.equal(call.options.body.permissions.length, api.permissionKeys.length);
+  assert.equal(result.changes, 2);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(call.args.p_permissions.map((row) => row.module_key))),
+    JSON.parse(JSON.stringify(call.options.body.permissions.map((row) => row.module_key))),
     JSON.parse(JSON.stringify(api.permissionKeys))
   );
-  assert.deepEqual(JSON.parse(JSON.stringify(call.args.p_permissions[0])), {
+  assert.deepEqual(JSON.parse(JSON.stringify(call.options.body.permissions[0])), {
     module_key: "customers",
     can_read: true,
     can_create: true,
@@ -458,7 +595,7 @@ test("permission bundle validation rejects write-without-read and report writes 
     can_delete: false
   }]));
   let calls = 0;
-  const client = { async rpc() { calls += 1; return { error: null }; } };
+  const client = { functions: { async invoke() { calls += 1; return { data: {}, error: null }; } } };
 
   permissions.customers.can_create = true;
   await assert.rejects(api.savePermissionBundle(client, account.id, permissions), /Read permission is required/);

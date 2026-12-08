@@ -491,7 +491,12 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-rights-group-title{display:flex;align-items:center;gap:10px;color:#dce9e3;font-size:14px;font-weight:650}
 .admin-rights-group-title input,.admin-rights-item input{width:16px;height:16px;margin:0;accent-color:#42be8a}
 .admin-rights-group-actions{display:flex;gap:7px}
+.admin-rights-state{color:#91a0bb;font-size:10px}
+.admin-rights-state[data-permission-selection="all"]{color:#9be0c2}
+.admin-rights-state[data-permission-selection="none"]{color:#91a0bb}
+.admin-rights-state[data-permission-selection="partial"]{color:#e7be78}
 .admin-rights-group-actions .admin-action{min-height:31px;padding:0 12px;border-color:rgba(65,178,132,.22);color:#bfdfd1;background:rgba(22,92,67,.12);font-size:10px}
+.admin-rights-group-actions .admin-action[aria-pressed="true"]{border-color:rgba(100,213,165,.55);color:#e5fff2;background:rgba(22,92,67,.32)}
 .admin-rights-group-actions .admin-action:hover:not(:disabled){border-color:rgba(65,178,132,.42);background:rgba(22,92,67,.22)}
 .admin-rights-items{margin-top:11px;padding-left:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;row-gap:7px}
 .admin-rights-item{min-width:0;display:flex;align-items:center;gap:9px;color:#b9c9c1;font-size:11px;line-height:1.45}
@@ -506,6 +511,13 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-permission-table input[type="checkbox"]{accent-color:#5c9bff}
 .admin-permission-save{min-height:34px;padding:0 13px;border:1px solid rgba(126,171,255,.25);border-radius:4px;color:#c9e0ff;background:rgba(59,130,246,.11);cursor:pointer;font-size:10px}
 .admin-empty{padding:24px;color:#91a0bb;font-size:11px;text-align:center}
+.admin-rights-overlay{position:fixed;inset:0;z-index:1000;padding:20px;display:grid;place-items:center;background:rgba(3,7,15,.72);backdrop-filter:blur(4px)}
+.admin-rights-overlay[hidden]{display:none!important}
+.admin-rights-dialog{width:min(980px,100%);height:min(88vh,820px);max-height:88vh;display:flex;flex-direction:column}
+.admin-rights-dialog .record-modal-content{min-height:0;flex:1;overflow-y:auto}
+.admin-rights-dialog .record-modal-content>.admin-table-wrap{max-height:none}
+.admin-rights-dialog .admin-toolbar{padding-inline:0}
+.admin-rights-dialog .admin-feedback{margin-top:0}
 #module-table table{table-layout:fixed;white-space:normal}
 #module-table>table[data-fill-height="true"]{height:100%}
 #module-table th,#module-table td{padding-inline:10px;white-space:normal;overflow-wrap:anywhere}
@@ -692,7 +704,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
             </header>
             <div class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Administrator sections">
               <button class="admin-tab" id="admin-accounts-tab" type="button" role="tab" aria-controls="admin-accounts-panel" aria-selected="true" tabindex="0" data-admin-tab="accounts">Accounts</button>
-              <button class="admin-tab" id="admin-permissions-tab" type="button" role="tab" aria-controls="admin-permissions-panel" aria-selected="false" tabindex="-1" data-admin-tab="permissions" hidden>Module Permissions</button>
+              <button class="admin-tab" id="admin-permissions-tab" type="button" role="tab" aria-controls="admin-permissions-panel" aria-selected="false" tabindex="-1" data-admin-tab="permissions">Rights</button>
             </div>
             <section class="admin-panel" id="admin-accounts-panel" role="tabpanel" aria-labelledby="admin-accounts-tab">
               <div class="admin-feedback" id="admin-feedback" role="status" hidden></div>
@@ -710,20 +722,34 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
               </div>
               <button class="admin-load-more" id="admin-load-more" type="button" hidden>Load more accounts</button>
             </section>
-            <section class="admin-panel" id="admin-permissions-panel" role="tabpanel" aria-labelledby="admin-permissions-tab" hidden>
-              <div class="admin-toolbar admin-permission-toolbar">
-                <label for="admin-permission-user">Account</label>
-                <select class="admin-select" id="admin-permission-user" aria-label="Select an account for module permissions"></select>
-                <button class="admin-action" id="admin-permission-load-accounts" type="button" hidden>Load more accounts</button>
-              </div>
-              <div class="admin-table-wrap">
-                <div class="admin-rights-list" id="admin-permission-groups">
-                  <p class="admin-empty">Select an account to view permissions.</p>
+            <section class="admin-panel admin-rights-overlay" id="admin-permissions-panel" role="tabpanel" aria-labelledby="admin-permissions-tab" hidden>
+              <section class="record-modal admin-rights-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-permission-title" aria-describedby="admin-permission-user-info">
+                <header class="record-modal-header">
+                  <div class="record-modal-heading-copy">
+                    <p class="eyebrow">Access Control</p>
+                    <h2 id="admin-permission-title">Manage Rights</h2>
+                    <p id="admin-permission-user-info"></p>
+                  </div>
+                  <button class="record-modal-close" id="admin-permission-close" type="button" aria-label="Close Rights dialog">×</button>
+                </header>
+                <div class="record-modal-content">
+                  <div class="admin-toolbar admin-permission-toolbar">
+                    <label for="admin-permission-user">Account</label>
+                    <select class="admin-select" id="admin-permission-user" aria-label="Select an account for module rights"></select>
+                    <button class="admin-action" id="admin-permission-load-accounts" type="button" hidden>Load more accounts</button>
+                  </div>
+                  <div class="admin-table-wrap">
+                    <div class="admin-rights-list" id="admin-permission-groups">
+                      <p class="admin-empty">Select an account to view permissions.</p>
+                    </div>
+                  </div>
                 </div>
-                <div class="admin-rights-footer">
+                <div class="admin-feedback" id="admin-permission-feedback" role="status" aria-live="polite" hidden></div>
+                <footer class="record-modal-footer">
+                  <button class="secondary-button" id="admin-permission-cancel" type="button">Cancel</button>
                   <button class="admin-permission-save" id="admin-permission-save" type="button" disabled>Save Rights</button>
-                </div>
-              </div>
+                </footer>
+              </section>
             </section>
           </section>
         </section>

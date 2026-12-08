@@ -27,6 +27,44 @@
   const permissionGroups = Object.freeze([
     {
       key: "customers",
+
+  function permissionGroupSelection(groupKey, permissions) {
+    const group = permissionGroups.find((entry) => entry.key === groupKey);
+    if (!group || !permissions) return "none";
+    const moduleKeys = new Set([
+      ...group.readKeys,
+      ...group.items.map((item) => item.key),
+      ...group.items.map((item) => item.requiresRead).filter(Boolean)
+    ]);
+    const values = [...moduleKeys].flatMap((moduleKey) => permissionActions
+      .filter((action) => action === "can_read" || (moduleKey !== "reports" && !moduleKey.startsWith("report_")))
+      .map((action) => permissions[moduleKey][action]));
+    if (values.every(Boolean)) return "all";
+    if (values.every((value) => !value)) return "none";
+    return "partial";
+  }
+
+  function applyPermissionGroup(permissions, groupKey, action) {
+    const group = permissionGroups.find((entry) => entry.key === groupKey);
+    if (!group || !permissions || !["all", "none", "read"].includes(action)) return permissions;
+    const moduleKeys = new Set([
+      ...group.readKeys,
+      ...group.items.map((item) => item.key),
+      ...group.items.map((item) => item.requiresRead).filter(Boolean)
+    ]);
+    if (action === "none") {
+      for (const moduleKey of moduleKeys) {
+        for (const permissionAction of permissionActions) permissions[moduleKey][permissionAction] = false;
+      }
+      return permissions;
+    }
+    for (const moduleKey of group.readKeys) permissions[moduleKey].can_read = true;
+    if (action === "all") {
+      for (const item of group.items) permissions[item.key][item.action] = true;
+    }
+    return permissions;
+  }
+
       label: "Customer Management",
       readKeys: ["customers"],
       items: [
@@ -134,6 +172,12 @@
       return targetRole !== "superadmin" || isPrimarySuperAdmin;
     }
     return callerRole === "admin" && targetRole === "user";
+  }
+
+  function canManageUserPermissions(callerRole, targetRole, { callerId, targetId } = {}) {
+    if (callerId && targetId && callerId === targetId) return false;
+    if (callerRole === "admin") return targetRole === "user";
+    return callerRole === "superadmin" && (targetRole === "user" || targetRole === "admin");
   }
 
   function isReadOnlySuperAdminPermissions(account, currentUserId) {
@@ -252,27 +296,23 @@
     if (typeof userId !== "string" || !uuidPattern.test(userId)) {
       throw new TypeError("A valid account ID is required.");
     }
-    const { data, error } = await client
-      .from("erp_module_permissions")
-      .select("module_key,can_read,can_create,can_update,can_delete")
-      .eq("user_id", userId);
-    if (error) throw error;
-    if (!Array.isArray(data)) {
+    const data = await invokeManagementFunction(client, { action: "get-permissions", userId });
+    if (!data.permissions || typeof data.permissions !== "object" || Array.isArray(data.permissions)) {
       throw new TypeError("The module-permission response was invalid.");
     }
 
     const permissions = emptyPermissions();
-    for (const row of data) {
-      if (!permissionKeys.includes(row.module_key)
-        || !permissionActions.every((key) => typeof row[key] === "boolean")) {
+    const responseKeys = Object.keys(data.permissions).sort();
+    if (responseKeys.length !== permissionKeys.length
+      || responseKeys.some((key, index) => key !== [...permissionKeys].sort()[index])) {
+      throw new TypeError("The module-permission response did not contain the supported modules.");
+    }
+    for (const moduleKey of permissionKeys) {
+      const rights = data.permissions[moduleKey];
+      if (!rights || permissionActions.some((key) => typeof rights[key] !== "boolean")) {
         throw new TypeError("The module-permission response contained invalid values.");
       }
-      permissions[row.module_key] = {
-        can_read: row.can_read,
-        can_create: row.can_create,
-        can_update: row.can_update,
-        can_delete: row.can_delete
-      };
+      permissions[moduleKey] = { ...rights };
     }
     return permissions;
   }
@@ -294,15 +334,9 @@
       && (permissions.can_create || permissions.can_update || permissions.can_delete)) {
       throw new TypeError("Reports access is read-only.");
     }
-    const { error } = await client.rpc("set_erp_module_permissions", {
-      p_user_id: userId,
-      p_module_key: moduleKey,
-      p_can_read: permissions.can_read,
-      p_can_create: permissions.can_create,
-      p_can_update: permissions.can_update,
-      p_can_delete: permissions.can_delete
-    });
-    if (error) throw error;
+    const currentPermissions = await loadModulePermissions(client, userId);
+    currentPermissions[moduleKey] = { ...permissions };
+    return savePermissionBundle(client, userId, currentPermissions);
   }
 
   async function savePermissionBundle(client, userId, permissions) {
@@ -331,11 +365,27 @@
       }
       return { module_key: moduleKey, ...rights };
     });
-    const { error } = await client.rpc("set_erp_module_permissions_batch", {
-      p_user_id: userId,
-      p_permissions: rows
+    const data = await invokeManagementFunction(client, {
+      action: "save-permissions",
+      userId,
+      permissions: rows
     });
-    if (error) throw error;
+    if (!Array.isArray(data.permissions) || data.permissions.length !== permissionKeys.length
+      || !Number.isInteger(data.changes) || data.changes < 0) {
+      throw new TypeError("The module-permission save response was invalid.");
+    }
+    const savedPermissions = emptyPermissions();
+    const seenModules = new Set();
+    for (const row of data.permissions) {
+      if (!permissionKeys.includes(row.module_key)
+        || seenModules.has(row.module_key)
+        || permissionActions.some((key) => typeof row[key] !== "boolean")) {
+        throw new TypeError("The module-permission save response contained invalid values.");
+      }
+      seenModules.add(row.module_key);
+      savedPermissions[row.module_key] = Object.fromEntries(permissionActions.map((key) => [key, row[key]]));
+    }
+    return { permissions: savedPermissions, changes: data.changes };
   }
 
   function initializeView({
@@ -366,9 +416,13 @@
       loadMore: get("#admin-load-more"),
       refresh: get("#admin-refresh"),
       permissionUser: get("#admin-permission-user"),
+      permissionUserInfo: get("#admin-permission-user-info"),
       permissionLoadMore: get("#admin-permission-load-accounts"),
       permissionGroups: get("#admin-permission-groups"),
-      permissionSave: get("#admin-permission-save")
+      permissionSave: get("#admin-permission-save"),
+      permissionCancel: get("#admin-permission-cancel"),
+      permissionClose: get("#admin-permission-close"),
+      permissionFeedback: get("#admin-permission-feedback")
     };
     const state = {
       accounts: [],
@@ -419,6 +473,9 @@
           return user.role === "superadmin" ? "<span>Protected account</span>" : "—";
         }
         const actions = [];
+        if (canManageUserPermissions(role, user.role, { callerId: currentUserId, targetId: user.id })) {
+          actions.push(`<button class="admin-action" type="button" data-admin-rights="true" data-user-id="${escapeHtml(user.id)}">Rights</button>`);
+        }
         if (role === "superadmin") {
           if (user.role === "superadmin") {
             if (isPrimarySuperAdmin && !user.isPrimarySuperAdmin) {
@@ -468,6 +525,10 @@
       elements.loadMore.textContent = state.loading ? "Loading…" : "Load more accounts";
     };
     const renderPermissions = () => {
+      const selectedAccount = state.accounts.find((user) => user.id === state.selectedPermissionUser);
+      elements.permissionUserInfo.textContent = selectedAccount
+        ? `${selectedAccount.name || "Unnamed user"} · ${selectedAccount.email} · ${roleLabel(selectedAccount.role)}`
+        : "";
       if (!state.selectedPermissionUser) {
         elements.permissionGroups.innerHTML = `<p class="admin-empty">Load an account from the Accounts tab to assign permissions.</p>`;
         elements.permissionSave.disabled = true;
@@ -478,14 +539,18 @@
         elements.permissionSave.disabled = true;
         return;
       }
-      const selectedAccount = state.accounts.find((user) => user.id === state.selectedPermissionUser);
       const readOnlySuperAdmin = isReadOnlySuperAdminPermissions(selectedAccount, currentUserId);
       const groups = state.draftPermissions ?? state.permissions;
       elements.permissionGroups.innerHTML = permissionGroups.map((group) => {
+        const selectionState = permissionGroupSelection(group.key, groups);
+        const allSelected = selectionState === "all";
+        const noneSelected = selectionState === "none";
+        const selectionLabel = allSelected ? "All actions enabled" : noneSelected ? "No actions enabled" : "Some actions enabled";
         const groupRead = group.readKeys.every((key) => groups[key].can_read);
         const items = group.items.map((item) => {
           const permission = groups[item.key];
           const disabled = readOnlySuperAdmin
+            || state.savingPermissions
             || (item.action !== "can_read" && !permission.can_read)
             || (item.requiresRead != null && !groups[item.requiresRead].can_read);
           return `<label class="admin-rights-item">
@@ -496,12 +561,13 @@
         return `<section class="admin-rights-group" data-permission-group="${group.key}">
           <header class="admin-rights-group-header">
             <label class="admin-rights-group-title">
-              <input type="checkbox" data-permission-group-read="${group.key}" ${groupRead ? "checked" : ""} ${readOnlySuperAdmin ? "disabled" : ""}>
+              <input type="checkbox" data-permission-group-read="${group.key}" ${groupRead ? "checked" : ""} ${readOnlySuperAdmin || state.savingPermissions ? "disabled" : ""}>
               <span>${group.label}</span>
             </label>
+            <span class="admin-rights-state" data-permission-selection="${selectionState}">${selectionLabel}</span>
             <div class="admin-rights-group-actions">
-              <button class="admin-action" type="button" data-permission-group-action="all" data-permission-group-key="${group.key}" ${readOnlySuperAdmin ? "disabled" : ""}>All</button>
-              <button class="admin-action" type="button" data-permission-group-action="none" data-permission-group-key="${group.key}" ${readOnlySuperAdmin ? "disabled" : ""}>None</button>
+              <button class="admin-action" type="button" data-permission-group-action="all" data-permission-group-key="${group.key}" aria-pressed="${allSelected}" ${readOnlySuperAdmin || state.savingPermissions ? "disabled" : ""}>All</button>
+              <button class="admin-action" type="button" data-permission-group-action="none" data-permission-group-key="${group.key}" aria-pressed="${noneSelected}" ${readOnlySuperAdmin || state.savingPermissions ? "disabled" : ""}>None</button>
             </div>
           </header>
           <div class="admin-rights-items">${items}</div>
@@ -509,6 +575,7 @@
       }).join("");
       elements.permissionSave.disabled = readOnlySuperAdmin || state.savingPermissions;
       elements.permissionSave.textContent = state.savingPermissions ? "Saving…" : "Save Rights";
+      elements.permissionCancel.disabled = state.savingPermissions;
     };
     const loadPermissions = async (userId) => {
       state.selectedPermissionUser = userId;
@@ -516,6 +583,7 @@
       state.permissionsForUser = "";
       state.draftPermissions = null;
       const requestId = ++state.permissionRequestId;
+      setFeedback(elements.permissionFeedback, "");
       renderPermissions();
       if (!userId) return;
       const selectedAccount = state.accounts.find((user) => user.id === userId);
@@ -538,22 +606,24 @@
         const message = error?.message || "Module permissions could not be loaded.";
         elements.permissionGroups.innerHTML = `<p class="admin-empty" role="alert">${escapeHtml(message)}</p>`;
         elements.permissionSave.disabled = true;
+        setFeedback(elements.permissionFeedback, message);
         notify(message);
         console.error("Could not load ERP module permissions.", error);
       }
     };
     const renderPermissionAccounts = () => {
-      const available = state.accounts.filter((user) => user.role === "user"
-        || user.role === "admin"
-        || (user.id === currentUserId && user.role === "superadmin"));
+      const available = state.accounts.filter((user) => canManageUserPermissions(role, user.role, {
+        callerId: currentUserId,
+        targetId: user.id
+      }) || isReadOnlySuperAdminPermissions(user, currentUserId));
       const selectedAvailable = available.some((user) => user.id === state.selectedPermissionUser);
       const selected = selectedAvailable ? state.selectedPermissionUser : available[0]?.id || "";
       elements.permissionUser.innerHTML = available.length
         ? available.map((user) => `<option value="${escapeHtml(user.id)}">${escapeHtml(user.email)} · ${roleLabel(user.role)}${user.role === "superadmin" ? " (full access)" : ""}</option>`).join("")
         : `<option value="">No eligible accounts loaded</option>`;
-      elements.permissionUser.disabled = !available.length || state.loading;
+      elements.permissionUser.disabled = !available.length || state.loading || state.savingPermissions;
       elements.permissionLoadMore.hidden = !state.hasMore;
-      elements.permissionLoadMore.disabled = state.loading;
+      elements.permissionLoadMore.disabled = state.loading || state.savingPermissions;
       if (selected !== state.selectedPermissionUser) {
         void loadPermissions(selected);
       } else {
@@ -578,7 +648,7 @@
         state.hasMore = result.hasMore;
         state.loaded = true;
         renderAccounts();
-        if (role === "superadmin") renderPermissionAccounts();
+        renderPermissionAccounts();
       } catch (error) {
         if (requestId !== state.accountRequestId || !state.open) return;
         setFeedback(elements.accountFeedback, error?.message || "Accounts could not be loaded.");
@@ -587,12 +657,12 @@
         if (requestId === state.accountRequestId) {
           state.loading = false;
           renderAccounts();
-          if (role === "superadmin") renderPermissionAccounts();
+          renderPermissionAccounts();
         }
       }
     };
     const selectTab = (name) => {
-      state.activeTab = name === "permissions" && role === "superadmin" ? "permissions" : "accounts";
+      state.activeTab = name === "permissions" ? "permissions" : "accounts";
       const accountsSelected = state.activeTab === "accounts";
       elements.accountsTab.setAttribute("aria-selected", String(accountsSelected));
       elements.accountsTab.tabIndex = accountsSelected ? 0 : -1;
@@ -600,7 +670,40 @@
       elements.permissionsTab.tabIndex = accountsSelected ? -1 : 0;
       elements.accountsPanel.hidden = !accountsSelected;
       elements.permissionsPanel.hidden = accountsSelected;
-      if (!accountsSelected) renderPermissionAccounts();
+      if (!accountsSelected) {
+        renderPermissionAccounts();
+        elements.permissionClose.focus?.();
+      }
+    };
+    const hasUnsavedPermissionChanges = () => state.permissions && state.draftPermissions
+      && JSON.stringify(state.permissions) !== JSON.stringify(state.draftPermissions);
+    const openRightsFor = (userId) => {
+      const account = state.accounts.find((user) => user.id === userId);
+      if (!account || !canManageUserPermissions(role, account.role, {
+        callerId: currentUserId,
+        targetId: account.id
+      })) return;
+      if (userId !== state.selectedPermissionUser && hasUnsavedPermissionChanges()
+        && !window.confirm("Discard unsaved rights for the current user?")) return;
+      const changedTarget = userId !== state.selectedPermissionUser;
+      if (changedTarget) {
+        state.selectedPermissionUser = userId;
+        state.permissions = null;
+        state.permissionsForUser = "";
+        state.draftPermissions = null;
+      }
+      selectTab("permissions");
+      if (changedTarget) void loadPermissions(userId);
+    };
+    const closeRightsDialog = () => {
+      if (state.savingPermissions) return;
+      if (hasUnsavedPermissionChanges() && !window.confirm("Discard unsaved permission changes?")) return;
+      if (state.permissions) {
+        state.draftPermissions = Object.fromEntries(permissionKeys.map((key) => [key, { ...state.permissions[key] }]));
+      }
+      setFeedback(elements.permissionFeedback, "");
+      selectTab("accounts");
+      elements.accountsTab.focus?.();
     };
     const updateAccount = async (button) => {
       const user = state.accounts.find((account) => account.id === button.dataset.userId);
@@ -621,7 +724,7 @@
         const updated = await updateAccount(client, user.id, { [key]: value });
         state.accounts = state.accounts.map((account) => account.id === updated.id ? { ...account, ...updated } : account);
         renderAccounts();
-        if (role === "superadmin") renderPermissionAccounts();
+        renderPermissionAccounts();
         setFeedback(elements.accountFeedback, "Account updated.", "success");
       } catch (error) {
         setFeedback(elements.accountFeedback, error?.message || "The account could not be updated.");
@@ -631,27 +734,8 @@
       }
     };
     const updatePermissionGroup = (groupKey, action) => {
-      const group = permissionGroups.find((entry) => entry.key === groupKey);
-      if (!group || !state.draftPermissions) return;
-      const affectedKeys = new Set([
-        ...group.readKeys,
-        ...group.items.map((item) => item.key),
-        ...group.items.map((item) => item.requiresRead).filter(Boolean)
-      ]);
-      if (action === "none") {
-        for (const key of affectedKeys) {
-          for (const permissionAction of permissionActions) {
-            state.draftPermissions[key][permissionAction] = false;
-          }
-        }
-      } else {
-        for (const key of group.readKeys) state.draftPermissions[key].can_read = true;
-        if (action === "all") {
-          for (const item of group.items) {
-            state.draftPermissions[item.key][item.action] = true;
-          }
-        }
-      }
+      if (!state.draftPermissions) return;
+      applyPermissionGroup(state.draftPermissions, groupKey, action);
       renderPermissions();
     };
     const savePermissions = async () => {
@@ -664,26 +748,39 @@
       ) return;
       state.savingPermissions = true;
       elements.permissionSave.disabled = true;
+      elements.permissionCancel.disabled = true;
       elements.permissionSave.textContent = "Saving…";
+      setFeedback(elements.permissionFeedback, "");
       try {
-        await savePermissionBundle(client, state.selectedPermissionUser, state.draftPermissions);
-        state.permissions = Object.fromEntries(permissionKeys.map((key) => [
-          key,
-          { ...state.draftPermissions[key] }
-        ]));
-        notify("Module rights saved.");
+        const result = await savePermissionBundle(client, state.selectedPermissionUser, state.draftPermissions);
+        state.permissions = Object.fromEntries(permissionKeys.map((key) => [key, { ...result.permissions[key] }]));
+        state.draftPermissions = Object.fromEntries(permissionKeys.map((key) => [key, { ...result.permissions[key] }]));
+        state.permissionsForUser = state.selectedPermissionUser;
+        renderPermissions();
+        setFeedback(elements.permissionFeedback, result.changes === 0
+          ? "No permission changes were needed."
+          : `${result.changes} permission change${result.changes === 1 ? "" : "s"} saved.`, "success");
+        notify(result.changes === 0 ? "No permission changes were needed." : "Module rights saved.");
+        selectTab("accounts");
       } catch (error) {
+        setFeedback(elements.permissionFeedback, error?.message || "Module rights could not be saved.");
         notify(error?.message || "Module rights could not be saved.");
         console.error("Could not save ERP module rights.", error);
       } finally {
         state.savingPermissions = false;
+        elements.permissionCancel.disabled = false;
         renderPermissions();
       }
     };
     const tabs = get("#admin-tabs");
     tabs.addEventListener("click", (event) => {
       const tab = event.target.closest("[data-admin-tab]");
-      if (tab && !tab.hidden) selectTab(tab.dataset.adminTab);
+      if (!tab || tab.hidden) return;
+      if (tab.dataset.adminTab === "accounts" && state.activeTab === "permissions") {
+        closeRightsDialog();
+        return;
+      }
+      selectTab(tab.dataset.adminTab);
     });
     tabs.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -704,11 +801,32 @@
       renderAccounts();
     });
     elements.accountsBody.addEventListener("click", (event) => {
+      const rightsButton = event.target.closest("[data-admin-rights]");
+      if (rightsButton) {
+        openRightsFor(rightsButton.dataset.userId);
+        return;
+      }
       const button = event.target.closest("[data-admin-change]");
       if (button) void updateAccount(button);
     });
-    elements.permissionUser.addEventListener("change", () => void loadPermissions(elements.permissionUser.value));
+    elements.permissionUser.addEventListener("change", () => {
+      const nextUserId = elements.permissionUser.value;
+      if (nextUserId !== state.selectedPermissionUser && hasUnsavedPermissionChanges()
+        && !window.confirm("Discard unsaved rights for the current user?")) {
+        elements.permissionUser.value = state.selectedPermissionUser;
+        return;
+      }
+      void loadPermissions(nextUserId);
+    });
     elements.permissionLoadMore.addEventListener("click", () => void loadAccounts(false));
+    elements.permissionCancel.addEventListener("click", closeRightsDialog);
+    elements.permissionClose.addEventListener("click", closeRightsDialog);
+    elements.permissionsPanel.addEventListener("click", (event) => {
+      if (event.target === elements.permissionsPanel) closeRightsDialog();
+    });
+    elements.permissionsPanel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeRightsDialog();
+    });
     elements.permissionGroups.addEventListener("change", (event) => {
       const groupInput = event.target.closest("[data-permission-group-read]");
       if (groupInput) {
@@ -735,18 +853,21 @@
       }
     });
     elements.permissionSave.addEventListener("click", () => void savePermissions());
-    elements.permissionsTab.hidden = role !== "superadmin";
+    elements.permissionsTab.hidden = false;
     get("#admin-role-guidance").textContent = role === "superadmin"
       ? isPrimarySuperAdmin
-        ? "Primary Super Admins can manage other Super Admin roles. Your own account is protected."
-        : "Super Admins have full access. Other Super Admin accounts are private and protected."
-      : "Admins can manage User accounts only. Role assignment and higher-level accounts are protected.";
+        ? "Primary Super Admins can manage accounts and module rights. Your own account and other Super Admin rights are protected."
+        : "Super Admins can manage User and Admin accounts and their module rights. Super Admin rights are protected."
+      : "Admins can manage User accounts and their module rights only. Role assignment and higher-level accounts are protected.";
     selectTab("accounts");
 
     return Object.freeze({
       close() {
         state.open = false;
         state.loading = false;
+        state.activeTab = "accounts";
+        elements.permissionsPanel.hidden = true;
+        elements.accountsPanel.hidden = false;
         state.accountRequestId += 1;
         state.permissionRequestId += 1;
       },
@@ -763,12 +884,15 @@
 
   window.HopeDashboardAdmin = Object.freeze({
     canManageAccount,
+    canManageUserPermissions,
     closeView: () => adminViewController?.close(),
     initializeView: (options) => { adminViewController = initializeView(options); },
     isReadOnlySuperAdminPermissions,
     fullAccessPermissions,
     listAccounts,
     loadModulePermissions,
+    applyPermissionGroup,
+    permissionGroupSelection,
     permissionGroups,
     permissionKeys,
     openView: () => adminViewController?.open(),

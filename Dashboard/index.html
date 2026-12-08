@@ -422,6 +422,14 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .module-toolbar{position:relative;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .module-view{min-height:0;flex:1;display:flex;flex-direction:column}
 .overview-view{min-width:0;min-height:0;flex:0 0 auto;border:0}
+.module-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 13px}
+.module-tile{min-height:132px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);border-radius:8px;color:var(--text);background:linear-gradient(145deg,rgba(16,25,45,.82),rgba(11,17,32,.82));text-align:left;cursor:pointer}
+.module-tile:hover{border-color:rgba(126,171,255,.38);background:rgba(59,130,246,.09)}
+.module-tile-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(126,171,255,.2);border-radius:7px;color:#a9ccff;background:rgba(59,130,246,.1);font:600 12px var(--mono)}
+.module-tile strong{margin-top:12px;font-size:13px}.module-tile small{margin-top:5px;color:#91a0bb;font-size:11px;line-height:1.5}
+.module-empty-state,.module-loading-state{grid-column:1/-1;min-height:92px;padding:18px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;color:#91a0bb;background:rgba(11,17,32,.78);text-align:center;font-size:12px}
+@media(max-width:1050px){.module-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.module-tiles{grid-template-columns:1fr}}
 .module-toolbar h3{margin:0;color:#e0e8f7;font-size:15px;font-weight:600}
 .toolbar-right{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap}
 .toolbar-right #module-add{flex:0 0 auto;white-space:nowrap}
@@ -613,10 +621,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         </ul>
         <p class="nav-label" id="business-operations-label">Business Operations</p>
         <ul class="nav-list" aria-label="Business Operations">
-          <li><button class="nav-item" type="button" data-view="customers" title="Customers"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20"/></svg></span><span class="nav-text">Customers</span></button></li>
-          <li><button class="nav-item" type="button" data-view="products" title="Products"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Z"/><path d="m4 7 8 4v10l-8-4V7ZM20 7l-8 4v10l8-4V7Z"/></svg></span><span class="nav-text">Products</span></button></li>
-          <li><button class="nav-item" type="button" data-view="people" title="Human Resources"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="nav-text">Human Resources</span></button></li>
-          <li><button class="nav-item" type="button" data-view="sales" title="Sales"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/><path d="M16 6h4v4"/></svg></span><span class="nav-text">Sales</span></button></li>
+          <li id="customers-nav" hidden><button class="nav-item" type="button" data-view="customers" title="Customers"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20"/></svg></span><span class="nav-text">Customers</span></button></li>
+          <li id="products-nav" hidden><button class="nav-item" type="button" data-view="products" title="Products"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Z"/><path d="m4 7 8 4v10l-8-4V7ZM20 7l-8 4v10l8-4V7Z"/></svg></span><span class="nav-text">Products</span></button></li>
+          <li id="people-nav" hidden><button class="nav-item" type="button" data-view="people" title="Human Resources"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="nav-text">Human Resources</span></button></li>
+          <li id="sales-nav" hidden><button class="nav-item" type="button" data-view="sales" title="Sales"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/><path d="M16 6h4v4"/></svg></span><span class="nav-text">Sales</span></button></li>
           <li id="reports-nav" hidden><button class="nav-item" type="button" data-view="reports" title="Reports"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 16l2.5-3 2 2 3.5-4"/></svg></span><span class="nav-text">Reports</span></button></li>
         </ul>
         <p class="nav-label" id="administration-label" hidden>Administration</p>
@@ -643,6 +651,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           <div class="page-heading">
             <div><p class="eyebrow" id="heading-eyebrow"></p><h1 id="page-title">Workspace overview</h1><p class="page-subtitle" id="page-subtitle">Here’s what’s happening across your workspace today.</p></div>
           </div>
+          <section class="module-tiles" id="module-tiles" aria-label="Accessible workspace modules">
+            <div class="module-loading-state" role="status">Verifying accessible modules…</div>
+          </section>
           <div class="metric-grid" aria-label="Workspace metrics">
             <article class="metric-card"><div class="metric-top"><span>Total revenue</span><span class="metric-icon" aria-hidden="true">$</span></div><p class="metric-value" id="metric-total-revenue">—</p><div class="metric-foot">All recorded sales</div></article>
             <article class="metric-card"><div class="metric-top"><span>Orders</span><span class="metric-icon" aria-hidden="true">↗</span></div><p class="metric-value" id="metric-orders">—</p><div class="metric-foot">Sales transactions</div></article>
@@ -2287,9 +2298,28 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       }
     };
     const greetingFor = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
-    const setView = (view) => {
+    const setView = async (view) => {
       if (view !== "overview" && !datasets[view]) return;
-      if (view === "reports" && reportsNav.hidden) return;
+      if (view === "reports" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "reports", true)) {
+        showToast("Access denied: you do not have permission to view Reports.");
+        return;
+      }
+      if (view === "customers" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "customers", true)) {
+        showToast("Access denied: you do not have permission to view Customers.");
+        return;
+      }
+      if (view === "products" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "products", true)) {
+        showToast("Access denied: you do not have permission to view Products.");
+        return;
+      }
+      if (view === "people" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "employees", true)) {
+        showToast("Access denied: you do not have permission to view Human Resources.");
+        return;
+      }
+      if (view === "sales" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "sales", true)) {
+        showToast("Access denied: you do not have permission to view Sales.");
+        return;
+      }
       if (view === "users" && !["admin", "superadmin"].includes(currentAccountRole)) return;
       if (activeView === "users" && view !== "users") window.HopeDashboardAdmin.closeView();
       if (!recordActionModal.hidden) closeRecordAction(true);
@@ -2301,6 +2331,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       activeFilters = {};
       activeSort = { ...(sortDefaults[view] || sortDefaults.customers) };
       paymentTransactionFilter = "";
+      history.replaceState(null, "", view === "overview" ? location.pathname : `#${view}`);
       closeFilterMenu();
       navItems.forEach((item) => item.setAttribute("aria-current",String(item.dataset.view === activeNavView)));
       const isOverview = view === "overview";
@@ -2708,15 +2739,37 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           return;
         }
         currentAccountRole = access.role;
+        let accessibleModules = [];
         try {
-          reportsNav.hidden = !await window.HopeDashboardModules.hasReadPermission(
-            window.hopeSupabase,
-            "reports"
-          );
+          accessibleModules = await window.HopeDashboardModules.getAccessibleModules(window.hopeSupabase, access.role);
         } catch (error) {
-          reportsNav.hidden = true;
-          console.error("Could not verify Reports access; keeping the module hidden.", error);
-          showToast("Reports are hidden because access could not be verified.");
+          console.error("Could not load accessible modules.", error);
+          showToast("Module permissions could not be verified.");
+        }
+        const accessibleViews = new Set(accessibleModules.map((module) => module.view));
+        const navByView = {
+          customers: "#customers-nav",
+          products: "#products-nav",
+          people: "#people-nav",
+          sales: "#sales-nav",
+          reports: "#reports-nav",
+          users: "#user-management-nav"
+        };
+        Object.entries(navByView).forEach(([view, selector]) => {
+          document.querySelector(selector).hidden = !accessibleViews.has(view);
+        });
+        document.querySelector("#administration-label").hidden = !accessibleViews.has("users");
+        const tilesHost = document.querySelector("#module-tiles");
+        if (!accessibleModules.length) {
+          tilesHost.innerHTML = '<div class="module-empty-state">No modules are currently accessible for this account.</div>';
+        } else {
+          const initials = { customers: "CU", products: "PR", people: "HR", sales: "SA", reports: "RP", users: "UM" };
+          tilesHost.innerHTML = accessibleModules.map((module) =>
+            `<button class="module-tile" type="button" data-view-link="${escapeHtml(module.view)}"><span class="module-tile-icon" aria-hidden="true">${initials[module.view] || "--"}</span><strong>${escapeHtml(module.title)}</strong><small>${escapeHtml(module.description)}</small></button>`
+          ).join("");
+          tilesHost.querySelectorAll("[data-view-link]").forEach((tile) => {
+            tile.addEventListener("click", () => setView(tile.dataset.viewLink));
+          });
         }
         const canManageUsers = ["superadmin", "admin"].includes(access.role);
         document.querySelector("#administration-label").hidden = !canManageUsers;
@@ -2747,6 +2800,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         document.querySelector("#page-title").textContent = `${greeting}, ${fullName}`;
         document.querySelector("#auth-loading").textContent = "LOADING LIVE DASHBOARD DATA…";
         await window.HopeDashboardData.load();
+        const initialView = window.location.hash.slice(1);
+        if (initialView && initialView !== "overview") void setView(initialView);
         window.clearTimeout(window.__dashboardAuthWatchdog);
         document.querySelector("#auth-loading").hidden = true;
         document.querySelector("#dashboard-app").hidden = false;

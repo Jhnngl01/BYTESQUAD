@@ -404,8 +404,36 @@
     return permissionRequests.get(requestKey);
   }
 
-  function hasReadPermission(client, moduleKey) {
-    return hasModulePermission(client, moduleKey, "read");
+  function hasReadPermission(client, moduleKey, refresh = false) {
+    return hasModulePermission(client, moduleKey, "read", refresh);
+  }
+
+  async function getAccessibleModules(client, role) {
+    const definitions = Object.freeze([
+      { view: "customers", permission: "customers", title: "Customers", description: "Customer accounts and verified payment terms." },
+      { view: "products", permission: "products", title: "Products", description: "Product catalog and current pricing information." },
+      { view: "people", permission: "employees", title: "Human Resources", description: "Employee records and employment history." },
+      { view: "sales", permission: "sales", title: "Sales", description: "Sales transactions and their recorded line items." },
+      { view: "reports", permission: "reports", title: "Reports", description: "Read-only reports based on permitted business data." }
+    ]);
+    const entries = await Promise.all(definitions.map(async (definition) => {
+      try {
+        return [definition, await hasReadPermission(client, definition.permission, true)];
+      } catch (error) {
+        console.error(`Could not verify ${definition.title} access.`, error);
+        return [definition, false];
+      }
+    }));
+    const modules = entries.filter(([, allowed]) => allowed).map(([definition]) => definition);
+    if (role === "admin" || role === "superadmin") {
+      modules.push({
+        view: "users",
+        permission: "user_management",
+        title: "User Management",
+        description: "Manage workspace accounts and assigned module rights."
+      });
+    }
+    return modules;
   }
 
   function paymentAmountCents(value) {
@@ -1628,6 +1656,7 @@
   window.HopeDashboardModules = Object.freeze({
     descriptions: Object.freeze(descriptions),
     filters: Object.freeze(filters),
+    getAccessibleModules,
     hasReadPermission,
     loadTransactionPayments,
     markRecordInactive,

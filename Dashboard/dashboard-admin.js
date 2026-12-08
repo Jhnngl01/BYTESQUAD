@@ -27,44 +27,6 @@
   const permissionGroups = Object.freeze([
     {
       key: "customers",
-
-  function permissionGroupSelection(groupKey, permissions) {
-    const group = permissionGroups.find((entry) => entry.key === groupKey);
-    if (!group || !permissions) return "none";
-    const moduleKeys = new Set([
-      ...group.readKeys,
-      ...group.items.map((item) => item.key),
-      ...group.items.map((item) => item.requiresRead).filter(Boolean)
-    ]);
-    const values = [...moduleKeys].flatMap((moduleKey) => permissionActions
-      .filter((action) => action === "can_read" || (moduleKey !== "reports" && !moduleKey.startsWith("report_")))
-      .map((action) => permissions[moduleKey][action]));
-    if (values.every(Boolean)) return "all";
-    if (values.every((value) => !value)) return "none";
-    return "partial";
-  }
-
-  function applyPermissionGroup(permissions, groupKey, action) {
-    const group = permissionGroups.find((entry) => entry.key === groupKey);
-    if (!group || !permissions || !["all", "none", "read"].includes(action)) return permissions;
-    const moduleKeys = new Set([
-      ...group.readKeys,
-      ...group.items.map((item) => item.key),
-      ...group.items.map((item) => item.requiresRead).filter(Boolean)
-    ]);
-    if (action === "none") {
-      for (const moduleKey of moduleKeys) {
-        for (const permissionAction of permissionActions) permissions[moduleKey][permissionAction] = false;
-      }
-      return permissions;
-    }
-    for (const moduleKey of group.readKeys) permissions[moduleKey].can_read = true;
-    if (action === "all") {
-      for (const item of group.items) permissions[item.key][item.action] = true;
-    }
-    return permissions;
-  }
-
       label: "Customer Management",
       readKeys: ["customers"],
       items: [
@@ -147,6 +109,44 @@
       ]
     }
   ]);
+
+  function permissionGroupSelection(groupKey, permissions) {
+    const group = permissionGroups.find((entry) => entry.key === groupKey);
+    if (!group || !permissions) return "none";
+    const moduleKeys = new Set([
+      ...group.readKeys,
+      ...group.items.map((item) => item.key),
+      ...group.items.map((item) => item.requiresRead).filter(Boolean)
+    ]);
+    const values = [...moduleKeys].flatMap((moduleKey) => permissionActions
+      .filter((action) => action === "can_read" || (moduleKey !== "reports" && !moduleKey.startsWith("report_")))
+      .map((action) => permissions[moduleKey][action]));
+    if (values.every(Boolean)) return "all";
+    if (values.every((value) => !value)) return "none";
+    return "partial";
+  }
+
+  function applyPermissionGroup(permissions, groupKey, action) {
+    const group = permissionGroups.find((entry) => entry.key === groupKey);
+    if (!group || !permissions || !["all", "none", "read"].includes(action)) return permissions;
+    const moduleKeys = new Set([
+      ...group.readKeys,
+      ...group.items.map((item) => item.key),
+      ...group.items.map((item) => item.requiresRead).filter(Boolean)
+    ]);
+    if (action === "none") {
+      for (const moduleKey of moduleKeys) {
+        for (const permissionAction of permissionActions) permissions[moduleKey][permissionAction] = false;
+      }
+      return permissions;
+    }
+    for (const moduleKey of group.readKeys) permissions[moduleKey].can_read = true;
+    if (action === "all") {
+      for (const item of group.items) permissions[item.key][item.action] = true;
+    }
+    return permissions;
+  }
+
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   function isAccount(account) {

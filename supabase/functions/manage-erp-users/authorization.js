@@ -21,17 +21,20 @@ export function authorizeAccountChange(callerRole, targetRole, changes, {
   if (callerId && targetId && callerId === targetId) {
     return { allowed: false, reason: "You cannot change your own account." };
   }
+  if (changes.status && changes.currentStatus === "pending" && changes.statusValue === "active") {
+    return { allowed: false, reason: "Pending accounts can only be approved by a Super Admin." };
+  }
   if (targetIsPrimarySuperAdmin) {
     return { allowed: false, reason: "The Primary Super Admin account is protected." };
   }
   if (targetRole === "superadmin") {
     if (
       !isPrimarySuperAdmin
-      || !changes.role
-      || !["admin", "user"].includes(changes.roleValue)
-      || changes.status
+      || (!changes.role && !changes.status)
+      || (changes.role && !["admin", "user"].includes(changes.roleValue))
+      || (changes.role && changes.status)
     ) {
-      return { allowed: false, reason: "Only the Primary Super Admin may change another Super Admin's role." };
+      return { allowed: false, reason: "Only the Primary Super Admin may change another Super Admin's role or status." };
     }
   }
   if (callerRole === "admin" && targetRole !== "user") {
@@ -42,6 +45,16 @@ export function authorizeAccountChange(callerRole, targetRole, changes, {
   }
   if (!changes.role && !changes.status) {
     return { allowed: false, reason: "At least one account field must be provided." };
+  }
+  return { allowed: true, reason: null };
+}
+
+export function authorizePendingApproval(callerRole, targetStatus) {
+  if (callerRole !== "superadmin") {
+    return { allowed: false, reason: "Only a Super Admin may approve pending accounts." };
+  }
+  if (targetStatus !== "pending") {
+    return { allowed: false, reason: "Only pending accounts can be approved." };
   }
   return { allowed: true, reason: null };
 }

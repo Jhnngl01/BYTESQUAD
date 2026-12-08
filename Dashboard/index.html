@@ -461,6 +461,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-panel{min-height:0;display:flex;flex-direction:column}
 .admin-panel[hidden]{display:none}
 .admin-toolbar{min-height:54px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+  .admin-account-filters{padding:10px 14px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+  .admin-account-filter{min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:4px;color:#aab8cf;background:rgba(255,255,255,.025);cursor:pointer;font-size:10px}
+  .admin-account-filter[aria-pressed="true"]{border-color:rgba(126,171,255,.35);color:#eaf2ff;background:rgba(59,130,246,.13)}
 .admin-search,.admin-select{min-width:170px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:5px;outline:none;color:#dce6f8;background:#0b1120;font:10px var(--sans)}
 .admin-search:focus,.admin-select:focus{border-color:rgba(126,171,255,.48)}
 .admin-feedback{padding:9px 13px;border-bottom:1px solid var(--line);color:#e9cf9e;background:rgba(245,158,11,.06);font-size:10px;line-height:1.5}
@@ -710,6 +713,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
             </div>
             <section class="admin-panel" id="admin-accounts-panel" role="tabpanel" aria-labelledby="admin-accounts-tab">
               <div class="admin-feedback" id="admin-feedback" role="status" hidden></div>
+              <div class="admin-account-filters" role="group" aria-label="Filter accounts">
+                <button class="admin-account-filter" id="admin-account-filter-all" type="button" aria-pressed="true">All accounts</button>
+                <button class="admin-account-filter" id="admin-account-filter-pending" type="button" aria-pressed="false">Pending (0)</button>
+              </div>
               <div class="admin-table-wrap">
                 <div class="admin-toolbar">
                   <input class="admin-search" id="admin-search" type="search" placeholder="Search loaded accounts..." aria-label="Search loaded accounts">

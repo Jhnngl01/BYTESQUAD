@@ -307,6 +307,23 @@
     return data.user;
   }
 
+  async function approvePendingUser(client, userId, currentRole) {
+    if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+      throw new TypeError("A valid account ID is required.");
+    }
+    if (!accountRoles.has(currentRole) || currentRole === "superadmin") {
+      throw new TypeError("Only an assigned User or Admin account can be approved.");
+    }
+    const data = await invokeManagementFunction(client, { action: "approve-pending", userId });
+    if (!isAccount(data.user)
+      || data.user.id !== userId
+      || data.user.status !== "active"
+      || data.user.role !== currentRole) {
+      throw new TypeError("The account-management response did not preserve and activate the pending account.");
+    }
+    return data.user;
+  }
+
   async function loadModulePermissions(client, userId) {
     if (typeof userId !== "string" || !uuidPattern.test(userId)) {
       throw new TypeError("A valid account ID is required.");
@@ -421,6 +438,8 @@
       accountFeedback: get("#admin-feedback"),
       accountsBody: get("#admin-accounts-body"),
       accountCount: get("#admin-account-count"),
+      accountAllFilter: get("#admin-account-filter-all"),
+      accountPendingFilter: get("#admin-account-filter-pending"),
       accountAdd: get("#admin-account-add"),
       accountModal: get("#admin-account-modal"),
       accountModalClose: get("#admin-account-close"),
@@ -449,6 +468,7 @@
       loaded: false,
       loading: false,
       search: "",
+      accountFilter: "all",
       activeTab: "accounts",
       selectedPermissionUser: "",
       permissions: null,
@@ -479,7 +499,8 @@
       const roleOrder = { superadmin: 0, admin: 1, user: 2 };
       const needle = state.search.trim().toLocaleLowerCase();
       const accounts = state.accounts
-        .filter((user) => `${user.name || ""} ${user.email} ${roleLabel(user.role)} ${statusLabel(user.status)}`
+        .filter((user) => (state.accountFilter !== "pending" || user.status === "pending")
+          && `${user.name || ""} ${user.email} ${roleLabel(user.role)} ${statusLabel(user.status)}`
           .toLocaleLowerCase().includes(needle))
         .sort((left, right) => (roleOrder[left.role] ?? 3) - (roleOrder[right.role] ?? 3)
           || left.email.localeCompare(right.email));
@@ -493,6 +514,13 @@
           return user.role === "superadmin" ? "<span>Protected account</span>" : "—";
         }
         const actions = [];
+        if (user.status === "pending") {
+          if (role === "superadmin" && (user.role === "user" || user.role === "admin")) {
+            actions.push(`<button class="admin-action" type="button" data-admin-approve="true" data-user-id="${escapeHtml(user.id)}">Approve</button>`);
+          } else {
+            actions.push("<span>Pending Super Admin approval</span>");
+          }
+        }
         if (user.role === "user" || (role === "superadmin" && user.role === "admin")) {
           actions.push(`<button class="admin-action" type="button" data-admin-edit="true" data-user-id="${escapeHtml(user.id)}">Edit</button>`);
         }
@@ -501,19 +529,24 @@
             if (isPrimarySuperAdmin && !user.isPrimarySuperAdmin) {
               actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="admin" data-user-id="${escapeHtml(user.id)}">Make Admin</button>`);
               actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="user" data-user-id="${escapeHtml(user.id)}">Set as User</button>`);
+              if (user.status === "active") {
+                actions.push(`<button class="admin-action" type="button" data-admin-change="status" data-admin-value="blocked" data-user-id="${escapeHtml(user.id)}">Block</button>`);
+              } else if (user.status === "blocked") {
+                actions.push(`<button class="admin-action" type="button" data-admin-change="status" data-admin-value="active" data-user-id="${escapeHtml(user.id)}">Activate</button>`);
+              }
             }
-          } else if (user.role === "user") {
+          } else if (user.role === "user" && user.status === "active") {
             actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="admin" data-user-id="${escapeHtml(user.id)}">Make Admin</button>`);
           } else if (user.role === "admin") {
             actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="user" data-user-id="${escapeHtml(user.id)}">Set as User</button>`);
-          } else if (!user.role) {
+          } else if (!user.role && user.status === "active") {
             actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="user" data-user-id="${escapeHtml(user.id)}">Assign User</button>`);
             actions.push(`<button class="admin-action" type="button" data-admin-change="role" data-admin-value="admin" data-user-id="${escapeHtml(user.id)}">Assign Admin</button>`);
           }
         }
-        if (user.role !== "superadmin") {
+        if (user.role !== "superadmin" && user.status !== "pending") {
           if (user.status !== "active") {
-            actions.push(`<button class="admin-action" type="button" data-admin-change="status" data-admin-value="active" data-user-id="${escapeHtml(user.id)}">${user.status === "pending" ? "Approve" : "Activate"}</button>`);
+            actions.push(`<button class="admin-action" type="button" data-admin-change="status" data-admin-value="active" data-user-id="${escapeHtml(user.id)}">Activate</button>`);
           }
           if (user.status !== "blocked") {
             actions.push(`<button class="admin-action" type="button" data-admin-change="status" data-admin-value="blocked" data-user-id="${escapeHtml(user.id)}">Block</button>`);
@@ -536,10 +569,16 @@
               <td><div class="admin-actions">${actionsFor(user)}</div></td>
             </tr>`;
           }).join("")
-        : `<tr><td class="admin-empty" colspan="6">${state.accounts.length ? "No accounts match your search." : state.loading ? "Loading accounts…" : "No accounts are available."}</td></tr>`;
+        : `<tr><td class="admin-empty" colspan="6">${state.accountFilter === "pending"
+          ? state.hasMore ? "No pending users in the loaded accounts. Load more to check later pages." : "No pending users are awaiting approval."
+          : state.accounts.length ? "No accounts match your search." : state.loading ? "Loading accounts…" : "No accounts are available."}</td></tr>`;
       elements.accountCount.textContent = needle
         ? `${accounts.length} matching · ${state.accounts.length} loaded`
         : `${state.accounts.length} loaded${state.hasMore ? " · More available" : ""}`;
+      const pendingCount = state.accounts.filter((user) => user.status === "pending").length;
+      elements.accountAllFilter.setAttribute("aria-pressed", String(state.accountFilter === "all"));
+      elements.accountPendingFilter.setAttribute("aria-pressed", String(state.accountFilter === "pending"));
+      elements.accountPendingFilter.textContent = `Pending (${pendingCount})`;
       elements.loadMore.hidden = !state.hasMore;
       elements.loadMore.disabled = state.loading;
       elements.loadMore.textContent = state.loading ? "Loading…" : "Load more accounts";
@@ -756,8 +795,12 @@
       })) return;
       if (key === "role" && (role !== "superadmin" || !["admin", "user"].includes(value))) return;
       if (key === "status" && !["active", "blocked"].includes(value)) return;
+      if (key === "status" && value === "active" && user.status === "pending") return;
       const label = key === "role" ? roleLabel(value) : statusLabel(value);
-      if (!window.confirm(`Set ${user.email} to ${label}?`)) return;
+      const confirmation = key === "role" && value === "admin"
+        ? `Assign the Admin role to ${user.name || user.email}?`
+        : `Set ${user.email} to ${label}?`;
+      if (!window.confirm(confirmation)) return;
       button.disabled = true;
       setFeedback(elements.accountFeedback, "");
       try {
@@ -769,6 +812,24 @@
       } catch (error) {
         setFeedback(elements.accountFeedback, error?.message || "The account could not be updated.");
         console.error("Could not update an administrative account.", error);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    };
+    const approveAccount = async (button) => {
+      const user = state.accounts.find((account) => account.id === button.dataset.userId);
+      if (role !== "superadmin" || !user || user.status !== "pending") return;
+      if (!window.confirm(`Approve ${user.name || user.email}? Their current role will be preserved.`)) return;
+      button.disabled = true;
+      setFeedback(elements.accountFeedback, "");
+      try {
+        const updated = await approvePendingUser(client, user.id, user.role);
+        state.accounts = state.accounts.map((account) => account.id === updated.id ? { ...account, ...updated } : account);
+        renderAccounts();
+        if (role === "superadmin") renderPermissionAccounts();
+        setFeedback(elements.accountFeedback, `${updated.name || updated.email} was approved.`, "success");
+      } catch (error) {
+        setFeedback(elements.accountFeedback, error?.message || "The pending account could not be approved.");
       } finally {
         if (button.isConnected) button.disabled = false;
       }
@@ -841,6 +902,14 @@
       available[nextIndex].click();
     });
     elements.refresh.addEventListener("click", () => void loadAccounts(true));
+    elements.accountAllFilter.addEventListener("click", () => {
+      state.accountFilter = "all";
+      renderAccounts();
+    });
+    elements.accountPendingFilter.addEventListener("click", () => {
+      state.accountFilter = "pending";
+      renderAccounts();
+    });
     elements.accountAdd.addEventListener("click", () => openAccountModal());
     elements.accountModalClose.addEventListener("click", closeAccountModal);
     elements.accountModalCancel.addEventListener("click", closeAccountModal);
@@ -857,6 +926,11 @@
       renderAccounts();
     });
     elements.accountsBody.addEventListener("click", (event) => {
+      const approveButton = event.target.closest("[data-admin-approve]");
+      if (approveButton) {
+        void approveAccount(approveButton);
+        return;
+      }
       const editButton = event.target.closest("[data-admin-edit]");
       if (editButton) {
         const account = state.accounts.find((entry) => entry.id === editButton.dataset.userId);
@@ -939,6 +1013,7 @@
     saveModulePermission,
     updateAccount,
     createAccount,
-    updateProfile
+    updateProfile,
+    approvePendingUser
   });
 })();

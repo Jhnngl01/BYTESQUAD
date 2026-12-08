@@ -432,6 +432,85 @@ test("profile updates submit only the normalized name and email", async () => {
   }), /valid email address/);
 });
 
+test("pending approval uses the dedicated action and preserves the assigned role", async () => {
+  const api = createAdminApi();
+  let request;
+  const activeAccount = { ...account, status: "active" };
+  const client = {
+    functions: {
+      async invoke(name, options) {
+        request = { name, options };
+        return { data: { user: activeAccount }, error: null };
+      }
+    }
+  };
+
+  const approved = await api.approvePendingUser(client, account.id, "user");
+
+  assert.equal(request.name, "manage-erp-users");
+  assert.deepEqual(JSON.parse(JSON.stringify(request.options.body)), {
+    action: "approve-pending",
+    userId: account.id
+  });
+  assert.equal(approved.status, "active");
+  assert.equal(approved.role, "user");
+  await assert.rejects(api.approvePendingUser(client, "invalid-id", "user"), /valid account ID/);
+  await assert.rejects(api.approvePendingUser(client, account.id, "superadmin"), /assigned User or Admin/);
+});
+
+test("only Super Admins see Approve for pending accounts", async () => {
+  const pendingAccount = { ...account, status: "pending" };
+  const activeAccount = {
+    ...account,
+    id: "323e4567-e89b-42d3-a456-426614174002",
+    name: "Active User",
+    email: "active@example.test"
+  };
+  const createClient = () => ({
+    functions: {
+      async invoke() {
+        return { data: { users: [pendingAccount, activeAccount], page: 1, hasMore: false }, error: null };
+      }
+    },
+    from() {
+      return {
+        select() {
+          return this;
+        },
+        async eq() {
+          return { data: [], error: null };
+        }
+      };
+    }
+  });
+
+  for (const role of ["admin", "superadmin"]) {
+    const api = createAdminApi();
+    const root = createAdminRoot();
+    api.initializeView({
+      root,
+      client: createClient(),
+      role,
+      currentUserId: "223e4567-e89b-42d3-a456-426614174001",
+      isPrimarySuperAdmin: role === "superadmin",
+      notify() {}
+    });
+    api.openView();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const rows = root.elements.get("#admin-accounts-body").innerHTML;
+    if (role === "superadmin") {
+      assert.match(rows, /data-admin-approve="true"/);
+      assert.match(rows, /data-admin-change="role" data-admin-value="admin"/);
+    } else {
+      assert.doesNotMatch(rows, /data-admin-approve="true"/);
+      assert.doesNotMatch(rows, /data-admin-change="role" data-admin-value="admin"/);
+      assert.match(rows, /Pending Super Admin approval/);
+    }
+    assert.doesNotMatch(rows, /data-admin-change="status" data-admin-value="active"/);
+  }
+});
+
 test("module permissions use the protected table and superadmin RPC", async () => {
   const api = createAdminApi();
   const calls = [];

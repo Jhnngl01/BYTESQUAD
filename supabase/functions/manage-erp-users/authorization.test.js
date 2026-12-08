@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorizeAccountChange, authorizeProfileChange, canViewAccount } from "./authorization.js";
+import { authorizeAccountChange, authorizePendingApproval, authorizeProfileChange, canViewAccount } from "./authorization.js";
 
 const ownerContext = {
   callerId: "owner-id",
@@ -66,6 +66,22 @@ test("Primary Super Admin can demote another Super Admin to Admin or User only",
   ).allowed, false);
 });
 
+test("only the Primary Super Admin can change another Super Admin's status", () => {
+  assert.equal(authorizeAccountChange("superadmin", "superadmin", {
+    role: false,
+    status: true
+  }, ownerContext).allowed, true);
+  assert.equal(authorizeAccountChange("superadmin", "superadmin", {
+    role: false,
+    status: true
+  }).allowed, false);
+  assert.equal(authorizeAccountChange("superadmin", "superadmin", {
+    role: true,
+    status: true,
+    roleValue: "admin"
+  }, ownerContext).allowed, false);
+});
+
 test("Primary Super Admin cannot change its own account or another protected owner", () => {
   const self = authorizeAccountChange("superadmin", "superadmin", { role: true, status: false }, {
     callerId: "owner-id",
@@ -85,6 +101,25 @@ test("Admin can change status but cannot assign roles to a User", () => {
   const result = authorizeAccountChange("admin", "user", { role: true, status: true });
   assert.equal(result.allowed, false);
   assert.match(result.reason, /Only a Super Admin/);
+});
+
+test("only Super Admins can approve pending accounts and approval cannot be repeated", () => {
+  assert.equal(authorizePendingApproval("superadmin", "pending").allowed, true);
+  assert.equal(authorizePendingApproval("admin", "pending").allowed, false);
+  assert.equal(authorizePendingApproval("user", "pending").allowed, false);
+  assert.equal(authorizePendingApproval("superadmin", "active").allowed, false);
+  assert.equal(authorizePendingApproval("superadmin", "blocked").allowed, false);
+});
+
+test("generic account updates cannot activate pending accounts", () => {
+  const result = authorizeAccountChange("admin", "user", {
+    role: false,
+    status: true,
+    statusValue: "active",
+    currentStatus: "pending"
+  });
+  assert.equal(result.allowed, false);
+  assert.match(result.reason, /only be approved by a Super Admin/);
 });
 
 test("Admin cannot manage Admin or Super Admin accounts", () => {

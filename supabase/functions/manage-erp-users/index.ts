@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { authorizeAccountChange, authorizeProfileChange, canViewAccount } from "./authorization.js";
+import { authorizeAccountChange, authorizePendingApproval, authorizeProfileChange, canViewAccount } from "./authorization.js";
 import { getProfileName } from "./profile.js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -212,6 +212,68 @@ Deno.serve(async (request: Request) => {
   const targetRole = target.app_metadata?.role;
   const targetIsPrimarySuperAdmin = isPrimarySuperAdmin(target);
 
+  if (body.action === "approve-pending") {
+    if (Object.keys(body).some((key) => key !== "action" && key !== "userId")) {
+      return response(400, { error: "The request contains unsupported fields." });
+    }
+    const authorization = authorizePendingApproval(callerRole, target.app_metadata?.status);
+    if (!authorization.allowed) {
+      return response(callerRole === "superadmin" ? 409 : 403, { error: authorization.reason });
+    }
+    if (!isRole(targetRole) || targetRole === "superadmin") {
+      return response(409, { error: "Only an assigned User or Admin account can be approved." });
+    }
+
+    const { data: result, error: updateError } = await adminClient.rpc("manage_auth_user_account", {
+      p_user_id: targetId,
+      p_role: null,
+      p_status: "active",
+      p_expected_status: "pending"
+    });
+    if (updateError || !result || typeof result !== "object" || Array.isArray(result)) {
+      if (updateError?.code === "P0002") return response(404, { error: "The requested account was not found." });
+      if (updateError?.message.includes("ACCOUNT_STATUS_CHANGED")) {
+        return response(409, { error: "Only pending accounts can be approved; this account has already changed status." });
+      }
+      console.error("Could not approve the pending account.", updateError);
+      return response(502, { error: "Supabase could not approve the account." });
+    }
+    const resultRow = result as Record<string, unknown>;
+    const appMetadata = resultRow.app_metadata;
+    if (!appMetadata || typeof appMetadata !== "object" || Array.isArray(appMetadata)) {
+      console.error("The account-management RPC returned invalid metadata.");
+      return response(502, { error: "The account-management result was invalid." });
+    }
+    const updatedUser = { ...target, app_metadata: appMetadata as Record<string, unknown> };
+
+    const { error: auditError } = await adminClient.from("audit_log").insert({
+      table_name: "auth.users",
+      action: "EDIT",
+      record_key: targetId,
+      old_values: { role: target.app_metadata?.role ?? null, status: target.app_metadata?.status ?? null },
+      new_values: { role: updatedUser.app_metadata?.role ?? null, status: updatedUser.app_metadata?.status ?? null },
+      action_by: (caller.email ?? caller.id).slice(0, 50)
+    });
+    if (auditError) {
+      console.error("The account was approved, but its audit event could not be recorded.", auditError);
+      return response(500, {
+        error: "The account was approved, but its audit event could not be recorded. Contact a Super Admin."
+      });
+    }
+
+    return response(200, {
+      user: {
+        id: updatedUser.id,
+        name: getProfileName(updatedUser.user_metadata),
+        email: updatedUser.email ?? "",
+        created_at: updatedUser.created_at,
+        role: isRole(updatedUser.app_metadata?.role) ? updatedUser.app_metadata.role : null,
+        status: isStatus(updatedUser.app_metadata?.status) ? updatedUser.app_metadata.status : null,
+        isPrimarySuperAdmin: isPrimarySuperAdmin(updatedUser)
+      }
+    });
+  }
+
   if (body.action === "update-profile") {
     const allowedFields = new Set(["action", "userId", "fullName", "email"]);
     if (Object.keys(body).some((key) => !allowedFields.has(key))) {
@@ -283,6 +345,9 @@ Deno.serve(async (request: Request) => {
   if (body.action !== "update-account") {
     return response(400, { error: "Unsupported account-management action." });
   }
+  if (Object.keys(body).some((key) => !["action", "userId", "role", "status"].includes(key))) {
+    return response(400, { error: "The request contains unsupported fields." });
+  }
   if (
     targetRole === "superadmin"
     && !callerIsPrimarySuperAdmin
@@ -296,7 +361,9 @@ Deno.serve(async (request: Request) => {
   const authorization = authorizeAccountChange(callerRole, targetRole, {
     role: changesRole,
     status: changesStatus,
-    roleValue: body.role
+    roleValue: body.role,
+    statusValue: body.status,
+    currentStatus: target.app_metadata?.status
   }, {
     callerId: caller.id,
     targetId: target.id,
@@ -306,28 +373,43 @@ Deno.serve(async (request: Request) => {
   if (!authorization.allowed) {
     return response(403, { error: authorization.reason });
   }
-  const nextMetadata = { ...target.app_metadata };
   if (changesRole) {
     if (body.role !== "admin" && body.role !== "user") {
       return response(400, { error: "Only Admin and User roles may be assigned through this function." });
     }
-    nextMetadata.role = body.role;
+    if (body.role === "admin" && target.app_metadata?.status !== "active") {
+      return response(409, { error: "Only active, approved accounts may be assigned the Admin role." });
+    }
   }
   if (changesStatus) {
-    if (!isStatus(body.status)) {
-      return response(400, { error: "Status must be active, pending, or blocked." });
+    if (body.status !== "active" && body.status !== "blocked") {
+      return response(400, { error: "Account updates may only activate or block an account." });
     }
-    nextMetadata.status = body.status;
   }
 
-  const { data: updatedResult, error: updateError } = await adminClient.auth.admin.updateUserById(
-    targetId,
-    { app_metadata: nextMetadata }
-  );
-  if (updateError || !updatedResult.user) {
+  const { data: result, error: updateError } = await adminClient.rpc("manage_auth_user_account", {
+    p_user_id: targetId,
+    p_role: changesRole ? body.role : null,
+    p_status: changesStatus ? body.status : null,
+    p_expected_status: null
+  });
+  if (updateError || !result || typeof result !== "object" || Array.isArray(result)) {
+    if (updateError?.message.includes("LAST_ACTIVE_SUPERADMIN")) {
+      return response(409, {
+        error: "Action denied: You cannot remove, disable, or demote the last remaining Super Admin account. At least one active Super Admin must remain in the system."
+      });
+    }
+    if (updateError?.code === "P0002") return response(404, { error: "The requested account was not found." });
     console.error("Could not update the Auth account.", updateError);
     return response(502, { error: "Supabase Auth could not update the account." });
   }
+  const resultRow = result as Record<string, unknown>;
+  const appMetadata = resultRow.app_metadata;
+  if (!appMetadata || typeof appMetadata !== "object" || Array.isArray(appMetadata)) {
+    console.error("The account-management RPC returned invalid metadata.");
+    return response(502, { error: "The account-management result was invalid." });
+  }
+  const updatedUser = { ...target, app_metadata: appMetadata as Record<string, unknown> };
 
   const { error: auditError } = await adminClient.from("audit_log").insert({
     table_name: "auth.users",
@@ -338,8 +420,8 @@ Deno.serve(async (request: Request) => {
       status: target.app_metadata?.status ?? null
     },
     new_values: {
-      role: updatedResult.user.app_metadata?.role ?? null,
-      status: updatedResult.user.app_metadata?.status ?? null
+      role: updatedUser.app_metadata?.role ?? null,
+      status: updatedUser.app_metadata?.status ?? null
     },
     action_by: (caller.email ?? caller.id).slice(0, 50)
   });
@@ -352,12 +434,12 @@ Deno.serve(async (request: Request) => {
 
   return response(200, {
     user: {
-      id: updatedResult.user.id,
-      name: getProfileName(updatedResult.user.user_metadata),
-      email: updatedResult.user.email ?? "",
-      role: updatedResult.user.app_metadata?.role ?? null,
-      status: updatedResult.user.app_metadata?.status ?? null,
-      isPrimarySuperAdmin: isPrimarySuperAdmin(updatedResult.user)
+      id: updatedUser.id,
+      name: getProfileName(updatedUser.user_metadata),
+      email: updatedUser.email ?? "",
+      role: isRole(updatedUser.app_metadata?.role) ? updatedUser.app_metadata.role : null,
+      status: isStatus(updatedUser.app_metadata?.status) ? updatedUser.app_metadata.status : null,
+      isPrimarySuperAdmin: isPrimarySuperAdmin(updatedUser)
     }
   });
 });

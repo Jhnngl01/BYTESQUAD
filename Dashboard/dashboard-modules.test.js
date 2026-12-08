@@ -146,6 +146,14 @@ class MockQuery {
     }
 
     const filteredRows = this.filters.reduce((records, filter) => {
+      if (filter.type === "in" && filter.field.startsWith("jobhistory.")) {
+        const field = filter.field.split(".")[1];
+        return records.filter((row) => this.rows.some((source) =>
+          source.empno === row.empno
+          && Array.isArray(source.jobhistory)
+          && source.jobhistory.some((history) => filter.values.includes(history[field]))
+        ));
+      }
       if (filter.type === "in") return records.filter((row) => filter.values.includes(row[filter.field]));
       if (filter.type === "or" && filter.expression === "is_deleted.is.null,is_deleted.eq.false") {
         return records.filter((row) => row.is_deleted == null || row.is_deleted === false);
@@ -765,6 +773,51 @@ test("products still show current prices when the live price history table lacks
   assert.equal(result.rows[0][3], expectedPrice);
   assert.equal(result.rows[0][4], effectiveDate);
   assert.match(result.notice, /is_deleted column is missing from pricehist/);
+});
+
+test("employee directory combines name search with department and job filters", async () => {
+  const { api, calls, client } = createHarness({
+    rows: {
+      employee: [{
+        empno: "00001",
+        firstname: "Ada",
+        lastname: "Lovelace",
+        hiredate: "2020-01-02",
+        sepdate: null,
+        is_deleted: false
+      }],
+      jobhistory: [{
+        empno: "00001",
+        jobcode: "MGR",
+        effdate: "2024-01-01",
+        deptcode: "ACT",
+        is_deleted: false,
+        job: { jobdesc: "Manager", is_deleted: false },
+        department: { deptname: "Accounting", is_deleted: false }
+      }]
+    },
+    permissions: { employees: true, jobhistory: true }
+  });
+
+  const result = await api.load(client, "people", {
+    page: 1,
+    search: "Ada",
+    activeFilters: { department: ["ACT"], job: ["MGR"], separation: ["none"] },
+    sortKey: "name",
+    ascending: true,
+    dateFrom: "2020-01-01",
+    dateTo: "2025-12-31",
+    recordStatus: "active"
+  });
+
+  assert(Array.isArray(result.rows));
+  const request = calls.find((call) => call.table === "employee");
+  assert(request.filters.some((filter) => filter.type === "is" && filter.field === "sepdate" && filter.value === null));
+  assert(request.filters.some((filter) => filter.type === "in" && filter.field === "jobhistory.deptcode" && filter.values.includes("ACT")));
+  assert(request.filters.some((filter) => filter.type === "in" && filter.field === "jobhistory.jobcode" && filter.values.includes("MGR")));
+  assert(request.filters.some((filter) => filter.type === "gte" && filter.field === "hiredate"));
+  assert(request.filters.some((filter) => filter.type === "lte" && filter.field === "hiredate"));
+  assert.match(request.filters.find((filter) => filter.type === "or").expression, /firstname\.ilike|lastname\.ilike|empno\.ilike/);
 });
 
 test("people include paginated job history and department names without sensitive employee fields", async () => {

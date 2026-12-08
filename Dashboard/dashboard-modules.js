@@ -988,12 +988,16 @@
 
   function applyFilters(query, moduleKey, activeFilters) {
     if (moduleKey === "people") {
-      const selected = activeFilters.separation ?? [];
-      if (selected.length === 1) {
-        query = selected[0] === "none"
+      const separation = activeFilters.separation ?? [];
+      if (separation.length === 1) {
+        query = separation[0] === "none"
           ? query.is("sepdate", null)
           : query.not("sepdate", "is", null);
       }
+      const departments = activeFilters.department ?? [];
+      if (departments.length) query = query.in("jobhistory.deptcode", departments);
+      const jobs = activeFilters.job ?? [];
+      if (jobs.length) query = query.in("jobhistory.jobcode", jobs);
       return query;
     }
 

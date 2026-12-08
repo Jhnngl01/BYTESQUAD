@@ -623,7 +623,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         <ul class="nav-list" aria-label="Business Operations">
           <li id="customers-nav" hidden><button class="nav-item" type="button" data-view="customers" title="Customers"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20"/></svg></span><span class="nav-text">Customers</span></button></li>
           <li id="products-nav" hidden><button class="nav-item" type="button" data-view="products" title="Products"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Z"/><path d="m4 7 8 4v10l-8-4V7ZM20 7l-8 4v10l8-4V7Z"/></svg></span><span class="nav-text">Products</span></button></li>
-          <li id="people-nav" hidden><button class="nav-item" type="button" data-view="people" title="Human Resources"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="nav-text">Human Resources</span></button></li>
+          <li id="people-nav" hidden><button class="nav-item" type="button" data-view="people" title="Employee Directory"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="nav-text">Employee Directory</span></button></li>
           <li id="sales-nav" hidden><button class="nav-item" type="button" data-view="sales" title="Sales"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/><path d="M16 6h4v4"/></svg></span><span class="nav-text">Sales</span></button></li>
           <li id="reports-nav" hidden><button class="nav-item" type="button" data-view="reports" title="Reports"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 16l2.5-3 2 2 3.5-4"/></svg></span><span class="nav-text">Reports</span></button></li>
         </ul>
@@ -795,7 +795,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
     const datasets = {
       customers: { title: "Customer List", emptyMessage: "No customer records are available." },
       products: { title: "Products", emptyMessage: "No product records are available." },
-      people: { title: "Human Resources", emptyMessage: "No employee records are available." },
+      people: { title: "Employee Directory", emptyMessage: "No employee records are available." },
       sales: { title: "Sales", emptyMessage: "No sales transactions are available." },
       payments: { title: "Payments", emptyMessage: "No payment records are available." },
       pricing: { title: "Price history", emptyMessage: "No price history records are available." },
@@ -2127,7 +2127,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
     const moduleToolbarTitle = () => ({
       customers: "Customer List",
       products: "Product Management",
-      people: "Employees",
+      people: "Employee Directory",
       sales: "Sales Management",
       payments: "Payment Management",
       pricing: "Price History",
@@ -2199,7 +2199,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       document.querySelector("#module-table-title").textContent = moduleToolbarTitle();
       document.querySelector("#module-caption").textContent = "Authenticated Supabase records · permission-gated actions";
       const placeholder = key === "reports" ? "Search report..." : `Search ${activeSectionTitle().toLowerCase()}...`;
-      moduleSearch.placeholder = key === "customers" ? "Search customer ID, name, or address..." : placeholder;
+      moduleSearch.placeholder = key === "customers"
+        ? "Search customer ID, name, or address..."
+        : key === "people" ? "Search employee ID or name..." : placeholder;
       moduleSearch.value = "";
       activeRecordStatus = "active";
       document.querySelector("#clear-search").hidden = true;
@@ -2364,7 +2366,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         return;
       }
       if (view === "people" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "employees", true)) {
-        showToast("Access denied: you do not have permission to view Human Resources.");
+        showToast("Access denied: you do not have permission to view the Employee Directory.");
         return;
       }
       if (view === "sales" && !await window.HopeDashboardModules.hasReadPermission(window.hopeSupabase, "sales", true)) {

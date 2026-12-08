@@ -155,3 +155,14 @@
 | **REG-S2-03** | Department, job, employee, and job history records write to separate tables | User has create permissions across `departments`, `jobs`, `employees`, and `jobhistory`. | Sequentially create records in `"departments"`, `"jobs"`, `"people"`, and `"jobhistory"`. | Inserts target their dedicated underlying tables in order: `["department", "job", "employee", "jobhistory"]`. | Pass |
 | **REG-S2-04** | Salary data remains absent from HR module and reports | Employee `E1` exists in store with `salary: 999` and `is_deleted: false`. | Call `load(client, "reports", state({ reportType: "activeEmployees" }))` and inspect query columns and output rows. | `salary` is excluded from the `employee` select query and `"999"` does not appear anywhere in the rendered report output. | Pass |
 | **REG-S2-05** | Report permissions are enforced for HR reports | User is authenticated; `reports` permission is `false`. | Attempt to call `load(client, "reports", state({ reportType: "activeEmployees" }))`. | Request is rejected with a `Reports` permission error. | Pass |
+
+## 13. Sprint 2 Defect Summary and Fix Verification
+
+During Sprint 2 execution, all 37 automated test cases in `Dashboard/sprint2-hr.test.js` (`TC-DEPT-01`–`06`, `TC-JOB-01`–`06`, `TC-EMP-01`–`08`, `TC-JH-01`–`06`, `TC-PERM-HR-01`–`06`, and `REG-S2-01`–`05`) passed on the first run. No new defects were identified in the HR, Department, Job, Employee, or Job History modules.
+
+| Bug ID | Module / File | Severity | Steps to Reproduce | Actual Behavior | Expected Behavior | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| — | HR & Organization Modules (`Dashboard/dashboard-modules.js`) | — | Executed all 37 Sprint 2 automated test cases (`node --test Dashboard/sprint2-hr.test.js`). | All 37 assertions passed with zero defects uncovered. | All Sprint 2 validations, permissions, and regressions pass. | No Defects Found |
+
+### Fix Verification Log
+* **Verification Status:** Passed (`37/37` tests passing in `Dashboard/sprint2-hr.test.js`). No open Sprint 2 defects require retesting.

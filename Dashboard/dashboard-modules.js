@@ -602,6 +602,18 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "products") {
+      const result = throwIfError(await client.rpc("update_erp_product", {
+        p_prodcode: String(keys.prodcode ?? "").trim(),
+        p_description: updates.description ?? null,
+        p_unit: updates.unit ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The product was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "pricing") {
       const oldEffDate = String(keys.effdate ?? "").trim();
       const productCode = String(keys.prodcode ?? "").trim();
@@ -664,6 +676,18 @@
       throw new TypeError("All required record keys must be provided.");
     }
 
+    if (moduleKey === "products") {
+      const result = throwIfError(await client.rpc("create_erp_product", {
+        p_prodcode: record.prodcode,
+        p_description: record.description ?? null,
+        p_unit: record.unit ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The product was not created.");
+      }
+      return true;
+    }
+
     if (moduleKey === "pricing") {
       const result = throwIfError(await client.rpc("create_erp_price_history", {
         p_prodcode: record.prodcode,
@@ -705,12 +729,26 @@
     const canRead = await hasModulePermission(client, config.permission, "read", true);
     const canUpdate = await hasModulePermission(client, config.permission, "update", true);
     const canDelete = await hasModulePermission(client, config.permission, "delete", true);
-    if (!canRead || !canUpdate || !canDelete) {
+    if (moduleKey === "products") {
+      if (!canRead || !canDelete) {
+        throw new Error(`You need read and delete permission to remove ${moduleKey} records.`);
+      }
+    } else if (!canRead || !canUpdate || !canDelete) {
       throw new Error(`You need read permission and both update and delete permission to mark ${moduleKey} records inactive.`);
     }
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "products") {
+      const result = throwIfError(await client.rpc("soft_delete_erp_product", {
+        p_prodcode: String(keys.prodcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The product was not deleted.");
+      }
+      return true;
+    }
+
     if (moduleKey === "pricing") {
       const result = throwIfError(await client.rpc("delete_erp_price_history", {
         p_prodcode: String(keys.prodcode ?? "").trim(),
@@ -751,12 +789,26 @@
     const canRead = await hasModulePermission(client, config.permission, "read", true);
     const canUpdate = await hasModulePermission(client, config.permission, "update", true);
     const canDelete = await hasModulePermission(client, config.permission, "delete", true);
-    if (!canRead || !canUpdate || !canDelete) {
+    if (moduleKey === "products") {
+      if (!canRead || !canDelete) {
+        throw new Error(`You need read and delete permission to restore ${moduleKey} records.`);
+      }
+    } else if (!canRead || !canUpdate || !canDelete) {
       throw new Error(`You need read, update, and delete permission to restore ${moduleKey} records.`);
     }
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "products") {
+      const result = throwIfError(await client.rpc("restore_erp_product", {
+        p_prodcode: String(keys.prodcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The product was not restored.");
+      }
+      return true;
+    }
+
     if (moduleKey === "pricing") {
       const result = throwIfError(await client.rpc("restore_erp_price_history", {
         p_prodcode: String(keys.prodcode ?? "").trim(),
@@ -910,7 +962,9 @@
     }));
     const access = await getActionAccess(client, actions);
     const softDeleteAvailable = !result.missingSoftDeleteTables.includes(actions?.table);
-    const canManageInactive = Boolean(access?.canDelete && access?.canUpdate && softDeleteAvailable);
+    const canManageInactive = Boolean(access?.canDelete
+      && (actions?.table === "product" ? true : access?.canUpdate)
+      && softDeleteAvailable);
     const actionConfig = actions ? {
       ...actions,
       parentField: parentField ?? actions.parentField,
@@ -924,7 +978,9 @@
         canCreate: access.canCreate,
         canUpdate: access.canUpdate,
         hasDeletePermission: access.canDelete,
-        canDelete: access.canDelete && access.canUpdate && softDeleteAvailable,
+        canDelete: access.canDelete
+          && (actions?.table === "product" ? true : access.canUpdate)
+          && softDeleteAvailable,
         canRestore: canManageInactive,
         canManageInactive,
         softDeleteAvailable
@@ -1759,6 +1815,7 @@
   }
 
   window.HopeDashboardModules = Object.freeze({
+    currentPriceByProduct,
     descriptions: Object.freeze(descriptions),
     filters: Object.freeze(filters),
     getAccessibleModules,

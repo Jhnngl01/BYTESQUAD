@@ -234,6 +234,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_price_history", "update_erp_price_history", "delete_erp_price_history", "restore_erp_price_history"].includes(name)) {
         return { data: { prodcode: args.p_prodcode, effdate: args.p_effdate ?? args.p_old_effdate }, error: null };
       }
+      if (["create_erp_product", "update_erp_product", "soft_delete_erp_product", "restore_erp_product"].includes(name)) {
+        return { data: { prodcode: args.p_prodcode }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -580,6 +583,77 @@ test("action controls fail closed when permissions or the live soft-delete colum
   await assert.rejects(
     schemaMismatch.api.markRecordInactive(schemaMismatch.client, "customers", "departments", { custno: "C0001" }),
     /is_deleted is missing from the live schema/
+  );
+});
+
+test("applicable product prices ignore future entries and missing history", () => {
+  const { api } = createHarness();
+  const today = new Date();
+  const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const future = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+  const futureText = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, "0")}-${String(future.getDate()).padStart(2, "0")}`;
+
+  const result = api.currentPriceByProduct([
+    { prodcode: "P00001", effdate: "2020-01-01", unitprice: "10.00" },
+    { prodcode: "P00001", effdate: todayText, unitprice: "12.50" },
+    { prodcode: "P00001", effdate: futureText, unitprice: "99.00" },
+    { prodcode: "P00002", effdate: futureText, unitprice: "50.00" }
+  ]);
+
+  assert.equal(result.get("P00001").cents, 1250);
+  assert.equal(result.get("P00001").effdate, todayText);
+  assert.equal(result.has("P00002"), false);
+  assert.equal(result.has("P00003"), false);
+});
+
+test("product CRUD routes through trusted permission RPCs", async () => {
+  const permitted = createHarness();
+  await permitted.api.createRecord(permitted.client, "products", "departments", {
+    prodcode: "P00001",
+    description: "Widget",
+    unit: "pc"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_product").args), {
+    p_prodcode: "P00001",
+    p_description: "Widget",
+    p_unit: "pc"
+  });
+
+  await permitted.api.writeRecord(permitted.client, "products", "departments", { prodcode: "P00001" }, {
+    description: "Updated Widget",
+    unit: "ea"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_product").args), {
+    p_prodcode: "P00001",
+    p_description: "Updated Widget",
+    p_unit: "ea"
+  });
+
+  await permitted.api.markRecordInactive(permitted.client, "products", "departments", { prodcode: "P00001" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "soft_delete_erp_product").args), {
+    p_prodcode: "P00001"
+  });
+  await permitted.api.restoreRecord(permitted.client, "products", "departments", { prodcode: "P00001" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "restore_erp_product").args), {
+    p_prodcode: "P00001"
+  });
+
+  const deniedCreate = createHarness({ permissions: { "products:create": false } });
+  await assert.rejects(
+    deniedCreate.api.createRecord(deniedCreate.client, "products", "departments", {
+      prodcode: "P00002", description: "Denied", unit: "pc"
+    }),
+    /do not have create permission/
+  );
+  const deniedUpdate = createHarness({ permissions: { "products:update": false } });
+  await assert.rejects(
+    deniedUpdate.api.writeRecord(deniedUpdate.client, "products", "departments", { prodcode: "P00001" }, { description: "Denied" }),
+    /do not have update permission/
+  );
+  const deniedDelete = createHarness({ permissions: { "products:delete": false } });
+  await assert.rejects(
+    deniedDelete.api.markRecordInactive(deniedDelete.client, "products", "departments", { prodcode: "P00001" }),
+    /read and delete permission/
   );
 });
 

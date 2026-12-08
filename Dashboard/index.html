@@ -688,6 +688,12 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
               <div class="filter-control" id="filter-control"><button class="secondary-button filter-toggle" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z"/></svg>Filter <span class="filter-count" aria-hidden="true">0</span></button><div class="filter-menu" id="filter-menu" role="dialog" aria-label="Filter records" hidden></div></div>
               <button class="secondary-button" id="clear-payment-filter" type="button" hidden></button>
               <input class="module-search" id="module-search" type="search" placeholder="Search records..." aria-label="Search current module">
+              <button class="secondary-button" id="clear-search" type="button" hidden>Clear search</button>
+              <div class="record-status-tabs" id="customer-status-filter" role="group" aria-label="Customer status" hidden>
+                <button class="record-status-tab" type="button" data-record-status="active" aria-pressed="true">Active</button>
+                <button class="record-status-tab" type="button" data-record-status="inactive" aria-pressed="false">Inactive</button>
+                <button class="record-status-tab" type="button" data-record-status="all" aria-pressed="false">All</button>
+              </div>
               <button class="primary-button" id="module-add" type="button" hidden></button>
               <div class="report-actions" id="report-actions" hidden><button class="secondary-button" id="report-print" type="button">Print</button><button class="primary-button" id="report-pdf" type="button">Save as PDF</button></div>
             </div>
@@ -787,7 +793,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
   </div>
   <script>
     const datasets = {
-      customers: { title: "Customers", emptyMessage: "No customer records are available." },
+      customers: { title: "Customer List", emptyMessage: "No customer records are available." },
       products: { title: "Products", emptyMessage: "No product records are available." },
       people: { title: "Human Resources", emptyMessage: "No employee records are available." },
       sales: { title: "Sales", emptyMessage: "No sales transactions are available." },
@@ -825,6 +831,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
     let activeReportType = "topCustomers";
     let activePage = 1;
     let activeFilters = {};
+    let activeRecordStatus = "active";
     let activeActionRows = [];
     let activeActionPermissions = null;
     let activeActionConfig = null;
@@ -2086,7 +2093,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       : activeView === "people" ? "Employees"
         : datasets[activeView].title;
     const moduleToolbarTitle = () => ({
-      customers: "Customer Management",
+      customers: "Customer List",
       products: "Product Management",
       people: "Employees",
       sales: "Sales Management",
@@ -2160,8 +2167,20 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       document.querySelector("#module-table-title").textContent = moduleToolbarTitle();
       document.querySelector("#module-caption").textContent = "Authenticated Supabase records · permission-gated actions";
       const placeholder = key === "reports" ? "Search report..." : `Search ${activeSectionTitle().toLowerCase()}...`;
-      moduleSearch.placeholder = placeholder;
+      moduleSearch.placeholder = key === "customers" ? "Search customer ID, name, or address..." : placeholder;
       moduleSearch.value = "";
+      activeRecordStatus = "active";
+      document.querySelector("#clear-search").hidden = true;
+      const customerStatus = document.querySelector("#customer-status-filter");
+      customerStatus.hidden = key !== "customers";
+      customerStatus.querySelectorAll("[data-record-status]").forEach((button) => {
+        const selected = button.dataset.recordStatus === "active";
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      document.querySelector("#page-subtitle").textContent = key === "customers"
+        ? "Search and filter verified customer records. Results follow your current customer permissions."
+        : key === "people" ? "Employee records visible under your current permissions."
+          : "Here’s what’s happening across your workspace today.";
       document.querySelector("#report-actions").hidden = key !== "reports";
       reportTabs.hidden = key !== "reports";
       const clearPaymentFilter = document.querySelector("#clear-payment-filter");
@@ -2211,7 +2230,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           sortKey: activeSort.key,
           ascending: activeSort.ascending,
           organizationType,
-          recordStatus: "active",
+          recordStatus: activeView === "customers" ? activeRecordStatus : "active",
           transactionNo: activeView === "payments" ? paymentTransactionFilter : "",
           dateFrom: activeView === "reports" ? "" : document.querySelector("#module-date-from").value,
           dateTo: activeView === "reports" ? "" : document.querySelector("#module-date-to").value,
@@ -2418,8 +2437,27 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
     document.querySelector("#module-add").addEventListener("click", openCreateRecord);
     moduleSearch.addEventListener("input", () => {
       activePage = 1;
+      document.querySelector("#clear-search").hidden = !moduleSearch.value.length;
       window.clearTimeout(searchTimer);
       searchTimer = window.setTimeout(() => void renderModuleRows(), 300);
+    });
+    document.querySelector("#clear-search").addEventListener("click", () => {
+      moduleSearch.value = "";
+      document.querySelector("#clear-search").hidden = true;
+      activePage = 1;
+      window.clearTimeout(searchTimer);
+      void renderModuleRows();
+      moduleSearch.focus();
+    });
+    document.querySelector("#customer-status-filter").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-record-status]");
+      if (!button || !["active", "inactive", "all"].includes(button.dataset.recordStatus)) return;
+      activeRecordStatus = button.dataset.recordStatus;
+      activePage = 1;
+      event.currentTarget.querySelectorAll("[data-record-status]").forEach((statusButton) => {
+        statusButton.setAttribute("aria-pressed", String(statusButton === button));
+      });
+      void renderModuleRows();
     });
     filterToggle.addEventListener("click", () => { if (filterMenu.hidden) openFilterMenu(); else closeFilterMenu(); });
     const clearFilters = () => {

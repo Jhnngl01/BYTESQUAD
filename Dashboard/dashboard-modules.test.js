@@ -359,6 +359,19 @@ test("mark inactive requires update and delete permissions and uses the schema s
   );
 });
 
+test("customer search and page inputs reject invalid values", async () => {
+  const harness = createHarness({ rows: { customer: [] } });
+
+  await assert.rejects(
+    harness.api.load(harness.client, "customers", { page: 0, search: "" }),
+    /positive integer/
+  );
+  await assert.rejects(
+    harness.api.load(harness.client, "customers", { page: 1, search: "x".repeat(201) }),
+    /search query is invalid/
+  );
+});
+
 test("status filters and restoration use only the soft-delete flag", async () => {
   const records = [
     { custno: "C0001", custname: "Active", address: null, payterm: null, is_deleted: false },

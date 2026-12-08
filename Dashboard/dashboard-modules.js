@@ -765,6 +765,12 @@
   async function loadPagedTable(client, spec, state, options = {}) {
     const { page = 1, search = "", activeFilters = {}, sortKey, ascending, dateFrom, dateTo, transactionNo, recordStatus = "active", parentValue } = state;
     const { table = spec.table, select = spec.select, columns = spec.columns, searchFields = spec.search, sort = spec.sort, dateField = spec.dateField, activeRelations = spec.activeRelations ?? [], actions = spec.actions, parentField = spec.parentField } = options;
+    if (!Number.isInteger(page) || page < 1) {
+      throw new TypeError("The page number must be a positive integer.");
+    }
+    if (typeof search !== "string" || search.length > 200) {
+      throw new TypeError("The search query is invalid.");
+    }
     if (dateFrom && dateTo && dateFrom > dateTo) {
       throw new Error("The start date must be on or before the end date.");
     }

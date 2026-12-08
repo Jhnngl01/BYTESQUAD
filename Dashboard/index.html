@@ -1934,8 +1934,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
         showToast(isCreate
-          ? action.moduleKey === "customers" ? "Customer added successfully." : "Record created."
-          : action.moduleKey === "customers" ? "Customer updated successfully." : "Record updated.");
+          ? action.moduleKey === "customers" ? "Customer added successfully."
+            : action.moduleKey === "pricing" ? "Price history entry added successfully." : "Record created."
+          : action.moduleKey === "customers" ? "Customer updated successfully."
+            : action.moduleKey === "pricing" ? "Price history entry updated successfully." : "Record updated.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
         setRecordActionError(error);
@@ -1965,7 +1967,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         recordActionPending = false;
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
-        showToast(action.moduleKey === "customers" ? "Customer restored successfully." : "Record restored.");
+        showToast(action.moduleKey === "customers" ? "Customer restored successfully."
+          : action.moduleKey === "pricing" ? "Price history entry restored successfully." : "Record restored.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
         setRecordActionError(error);
@@ -2029,6 +2032,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         closeRecordAction();
         showToast(action.moduleKey === "customers"
           ? "Customer archived successfully."
+          : action.moduleKey === "pricing" ? "Price history entry removed successfully."
           : action.moduleKey === "jobhistory" ? "Job history entry moved to Inactive." : "Record marked inactive.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {

@@ -231,6 +231,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
         if (customer) customer.is_deleted = false;
         return { data: { custno: args.p_custno, is_deleted: false }, error: null };
       }
+      if (["create_erp_price_history", "update_erp_price_history", "delete_erp_price_history", "restore_erp_price_history"].includes(name)) {
+        return { data: { prodcode: args.p_prodcode, effdate: args.p_effdate ?? args.p_old_effdate }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -905,6 +908,65 @@ test("payments and price history use their actual schema fields", async () => {
   await assert.rejects(
     api.writeRecord(client, "payments", "departments", { orno: "R0001" }, { amount: "12.345" }),
     /up to 2 decimal places/
+  );
+});
+
+test("price history changes use effective-date RPCs", async () => {
+  const permitted = createHarness({
+    rows: { pricehist: [{ effdate: "2025-01-01", prodcode: "P00001", unitprice: "10.00", is_deleted: false }] }
+  });
+
+  await permitted.api.createRecord(permitted.client, "pricing", "departments", {
+    effdate: "2026-06-01",
+    prodcode: "P00001",
+    unitprice: "12.50"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_price_history").args), {
+    p_prodcode: "P00001",
+    p_effdate: "2026-06-01",
+    p_unitprice: 12.5
+  });
+
+  await permitted.api.writeRecord(permitted.client, "pricing", "departments", {
+    effdate: "2025-01-01",
+    prodcode: "P00001"
+  }, {
+    effdate: "2025-02-01",
+    unitprice: "11.25"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_price_history").args), {
+    p_prodcode: "P00001",
+    p_old_effdate: "2025-01-01",
+    p_effdate: "2025-02-01",
+    p_unitprice: 11.25
+  });
+
+  await permitted.api.markRecordInactive(permitted.client, "pricing", "departments", {
+    effdate: "2025-01-01",
+    prodcode: "P00001"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "delete_erp_price_history").args), {
+    p_prodcode: "P00001",
+    p_effdate: "2025-01-01"
+  });
+
+  await permitted.api.restoreRecord(permitted.client, "pricing", "departments", {
+    effdate: "2025-01-01",
+    prodcode: "P00001"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "restore_erp_price_history").args), {
+    p_prodcode: "P00001",
+    p_effdate: "2025-01-01"
+  });
+
+  const denied = createHarness({ permissions: { "pricing:create": false } });
+  await assert.rejects(
+    denied.api.createRecord(denied.client, "pricing", "departments", {
+      effdate: "2026-06-01",
+      prodcode: "P00001",
+      unitprice: "12.50"
+    }),
+    /do not have create permission/
   );
 });
 

@@ -261,6 +261,7 @@
           { key: "unitprice", label: "Unit price", type: "number", min: 0.01, max: 99999999.99, step: 0.01, scale: 2 }
         ],
         fields: [
+          { key: "effdate", label: "Effective date", type: "date", nullable: false },
           { key: "unitprice", label: "Unit price", type: "number", min: 0.01, max: 99999999.99, step: 0.01, scale: 2 }
         ]
       }
@@ -601,6 +602,21 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "pricing") {
+      const oldEffDate = String(keys.effdate ?? "").trim();
+      const productCode = String(keys.prodcode ?? "").trim();
+      const result = throwIfError(await client.rpc("update_erp_price_history", {
+        p_prodcode: productCode,
+        p_old_effdate: oldEffDate,
+        p_effdate: updates.effdate ?? oldEffDate,
+        p_unitprice: updates.unitprice
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The price history entry was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "customers") {
       const customerNo = String(keys.custno ?? "").trim();
       const result = throwIfError(await client.rpc("update_erp_customer", {
@@ -648,6 +664,18 @@
       throw new TypeError("All required record keys must be provided.");
     }
 
+    if (moduleKey === "pricing") {
+      const result = throwIfError(await client.rpc("create_erp_price_history", {
+        p_prodcode: record.prodcode,
+        p_effdate: record.effdate,
+        p_unitprice: record.unitprice
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The price history entry was not created.");
+      }
+      return true;
+    }
+
     if (moduleKey === "customers") {
       const result = throwIfError(await client.rpc("create_erp_customer", {
         p_custno: record.custno,
@@ -683,6 +711,17 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "pricing") {
+      const result = throwIfError(await client.rpc("delete_erp_price_history", {
+        p_prodcode: String(keys.prodcode ?? "").trim(),
+        p_effdate: String(keys.effdate ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The price history entry was not removed.");
+      }
+      return true;
+    }
+
     if (moduleKey === "customers") {
       const customerNo = String(keys.custno ?? "").trim();
       const result = throwIfError(await client.rpc("soft_delete_erp_customer", {
@@ -718,6 +757,17 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "pricing") {
+      const result = throwIfError(await client.rpc("restore_erp_price_history", {
+        p_prodcode: String(keys.prodcode ?? "").trim(),
+        p_effdate: String(keys.effdate ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The price history entry was not restored.");
+      }
+      return true;
+    }
+
     if (moduleKey === "customers") {
       const customerNo = String(keys.custno ?? "").trim();
       const result = throwIfError(await client.rpc("restore_erp_customer", {

@@ -184,8 +184,8 @@
         permission: "sales",
         keys: ["transno"],
         createFields: [
-          { key: "transno", label: "Transaction #", type: "text", maxLength: 8, nullable: false },
-          { key: "salesdate", label: "Sale date", type: "date" },
+          { key: "transno", label: "Transaction #", type: "text", maxLength: 8, nullable: true, readOnly: true },
+          { key: "salesdate", label: "Sale date", type: "date", nullable: false },
           { key: "custno", label: "Customer #", type: "text", maxLength: 5 },
           { key: "empno", label: "Employee #", type: "text", maxLength: 5 }
         ],
@@ -733,14 +733,29 @@
     }
     const fieldMap = new Map(config.createFields.map((field) => [field.key, field]));
     for (const key of Object.keys(values)) {
+      if (moduleKey === "sales" && key === "salesdetails") continue;
       if (!fieldMap.has(key)) throw new TypeError(`The field ${key} cannot be created.`);
     }
     const record = Object.fromEntries(config.createFields.map((field) => [
       field.key,
       validateFieldValue(field, values[field.key])
     ]));
-    if (config.keys.some((key) => record[key] == null || record[key] === "")) {
+    if (moduleKey !== "sales" && config.keys.some((key) => record[key] == null || record[key] === "")) {
       throw new TypeError("All required record keys must be provided.");
+    }
+
+    if (moduleKey === "sales") {
+      const details = Array.isArray(values.salesdetails) ? values.salesdetails : [];
+      const result = throwIfError(await client.rpc("create_erp_sale", {
+        p_salesdate: record.salesdate,
+        p_custno: record.custno,
+        p_empno: record.empno,
+        p_details: details
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The sales transaction was not created.");
+      }
+      return true;
     }
 
     if (moduleKey === "people") {

@@ -1083,7 +1083,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         const title = action.organizationType === "jobs" ? "Job details" : "Department details";
         return `<form class="record-edit-form" id="record-edit-form"><fieldset class="hr-form-section"><legend>${title}</legend><div class="hr-form-grid">${action.fields.map(renderField).join("")}</div></fieldset></form>`;
       }
-      return `<form class="record-edit-form" id="record-edit-form">${action.fields.map(renderField).join("")}</form>`;
+      const salesDetails = action.moduleKey === "sales" && action.mode === "create"
+        ? `<fieldset class="hr-form-section"><legend>Sale line item</legend><div class="hr-form-grid"><label class="record-edit-field"><span class="record-edit-label">Product code<span class="record-field-required" aria-hidden="true">*</span></span><input type="text" name="salesdetail-prodcode" data-salesdetail-field="prodcode" maxlength="6" required></label><label class="record-edit-field"><span class="record-edit-label">Quantity<span class="record-field-required" aria-hidden="true">*</span></span><input type="number" name="salesdetail-quantity" data-salesdetail-field="quantity" min="0.01" max="99999999.99" step="0.01" required></label></div></fieldset>`
+        : "";
+      return `<form class="record-edit-form" id="record-edit-form">${action.fields.map(renderField).join("")}${salesDetails}</form>`;
     };
     const referenceLookupTimers = new WeakMap();
     const getReferenceOptions = (input) => document.getElementById(input.getAttribute("aria-controls"));
@@ -1957,6 +1960,11 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         field.dataset.actionField,
         field.type === "text" ? field.value.trim() : field.value
       ]));
+      if (action.moduleKey === "sales") {
+        const prodcode = form.querySelector("[data-salesdetail-field=prodcode]")?.value.trim() ?? "";
+        const quantity = form.querySelector("[data-salesdetail-field=quantity]")?.value ?? "";
+        values.salesdetails = prodcode && quantity ? [{ prodcode, quantity }] : [];
+      }
       const submit = recordModalFooter.querySelector("[data-modal-action='save']");
       recordActionPending = true;
       document.querySelector("#record-modal-close").disabled = true;

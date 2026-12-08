@@ -254,6 +254,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_job_history", "update_erp_job_history"].includes(name)) {
         return { data: { empno: args.p_empno, effdate: args.p_effdate ?? args.p_old_effdate }, error: null };
       }
+      if (name === "create_erp_sale") {
+        return { data: { transno: "TR000001", salesdate: args.p_salesdate, custno: args.p_custno, empno: args.p_empno }, error: null };
+      }
       if (["create_erp_employee", "update_erp_employee", "archive_erp_employee", "restore_erp_employee"].includes(name)) {
         if (name === "archive_erp_employee") {
           const employee = rows.employee?.find((row) => row.empno === args.p_empno);
@@ -1005,6 +1008,31 @@ test("employee search, employment status, and hire date range combine in one pag
     /start date must be on or before the end date/
   );
   assert.equal(calls.filter((call) => call.table === "employee").length, 1);
+});
+
+test("sales creation generates a server transaction number and includes validated details", async () => {
+  const permitted = createHarness();
+  await permitted.api.createRecord(permitted.client, "sales", "departments", {
+    transno: "",
+    salesdate: "2026-12-08",
+    custno: "C0001",
+    empno: "E0001",
+    salesdetails: [{ prodcode: "P00001", quantity: "2" }]
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_sale").args), {
+    p_salesdate: "2026-12-08",
+    p_custno: "C0001",
+    p_empno: "E0001",
+    p_details: [{ prodcode: "P00001", quantity: "2" }]
+  });
+
+  const denied = createHarness({ permissions: { "sales:create": false } });
+  await assert.rejects(
+    denied.api.createRecord(denied.client, "sales", "departments", {
+      salesdate: "2026-12-08", custno: "C0001", empno: "E0001", salesdetails: [{ prodcode: "P00001", quantity: "1" }]
+    }),
+    /do not have create permission/
+  );
 });
 
 test("sales include their recorded line items and do not invent transaction totals", async () => {

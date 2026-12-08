@@ -691,7 +691,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
               <button class="secondary-button" id="clear-search" type="button" hidden>Clear search</button>
               <div class="record-status-tabs" id="customer-status-filter" role="group" aria-label="Customer status" hidden>
                 <button class="record-status-tab" type="button" data-record-status="active" aria-pressed="true">Active</button>
-                <button class="record-status-tab" type="button" data-record-status="inactive" aria-pressed="false">Inactive</button>
+                <button class="record-status-tab" type="button" data-record-status="inactive" aria-pressed="false">Deleted Customers</button>
                 <button class="record-status-tab" type="button" data-record-status="all" aria-pressed="false">All</button>
               </div>
               <button class="primary-button" id="module-add" type="button" hidden></button>
@@ -1231,8 +1231,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordModalTitle.textContent = mode === "permanent-delete"
         ? "Permanently delete job history record?"
         : mode === "delete"
-        ? isJobHistory ? "Delete job history record?" : "Mark record inactive?"
-        : mode === "restore" ? "Restore inactive record?"
+        ? isJobHistory ? "Delete job history record?" : isCustomer ? "Delete Customer?" : "Mark record inactive?"
+        : mode === "restore" ? isCustomer ? "Restore Customer?" : "Restore inactive record?"
           : mode === "create" ? isCustomer ? "Add Customer" : `Add ${action.entityLabel}`
             : mode === "edit" ? isCustomer ? "Edit Customer" : `Edit ${action.entityLabel}` : action.title;
       recordModalSubtitle.textContent = mode === "permanent-delete"
@@ -1240,8 +1240,12 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         : mode === "delete"
         ? isJobHistory
           ? "This entry will move to Inactive and can be restored later."
-          : `${action.title} will be excluded from active records if this schema supports soft deletion.`
-        : mode === "restore" ? `${action.title} will be restored to active records.`
+          : isCustomer
+            ? "The customer will move to Deleted Customers and can be restored later."
+            : `${action.title} will be excluded from active records if this schema supports soft deletion.`
+        : mode === "restore" ? isCustomer
+          ? "The customer will return to the Active Customer List."
+          : `${action.title} will be restored to active records.`
           : mode === "create" ? "The new record will be saved using your authenticated Hope ERP permissions."
             : mode === "edit" ? "Changes are saved to the authenticated Hope ERP database." : action.entityLabel;
       if (mode === "view") {
@@ -1302,9 +1306,11 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           : `<p>Delete <strong>${entity}</strong>? This moves the entry to Inactive; you can restore it later.</p>`;
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Delete</button>`;
       } else {
-        recordModalContent.innerHTML = `<p>Are you sure you want to mark <strong>${entity}</strong> inactive? This does not hard-delete the record.</p>`;
+        recordModalContent.innerHTML = isCustomer
+          ? `<p>Move <strong>${entity}</strong> to Deleted Customers? The customer record will not be permanently removed.</p>`
+          : `<p>Are you sure you want to mark <strong>${entity}</strong> inactive? This does not hard-delete the record.</p>`;
         recordModalFooter.innerHTML = isCustomer
-          ? `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Archive Customer</button>`
+          ? `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Delete Customer</button>`
           : `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Mark inactive</button>`;
       }
       recordActionModal.hidden = false;

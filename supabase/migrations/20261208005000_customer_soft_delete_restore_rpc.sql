@@ -106,3 +106,6 @@ revoke all on function public.soft_delete_erp_customer(text) from public, anon;
 revoke all on function public.restore_erp_customer(text) from public, anon;
 grant execute on function public.soft_delete_erp_customer(text) to authenticated;
 grant execute on function public.restore_erp_customer(text) to authenticated;
+
+revoke insert, update, delete on table public.customer from public, anon, authenticated;
+grant select on table public.customer to authenticated;

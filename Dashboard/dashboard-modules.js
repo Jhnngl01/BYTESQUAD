@@ -810,6 +810,10 @@
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to remove ${organizationType} records.`);
       }
+    } else if (moduleKey === "people") {
+      if (!canRead || !canDelete) {
+        throw new Error("You need read and delete permission to archive employee records.");
+      }
     } else if (moduleKey === "products") {
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to remove ${moduleKey} records.`);
@@ -820,6 +824,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "people") {
+      const result = throwIfError(await client.rpc("archive_erp_employee", {
+        p_empno: String(keys.empno ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The employee was not archived.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("soft_delete_erp_job", {
         p_jobcode: String(keys.jobcode ?? "").trim()
@@ -894,6 +908,10 @@
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to restore ${organizationType} records.`);
       }
+    } else if (moduleKey === "people") {
+      if (!canRead || !canDelete) {
+        throw new Error("You need read and delete permission to restore archived employees.");
+      }
     } else if (moduleKey === "products") {
       if (!canRead || !canDelete) {
         throw new Error(`You need read and delete permission to restore ${moduleKey} records.`);
@@ -904,6 +922,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "people") {
+      const result = throwIfError(await client.rpc("restore_erp_employee", {
+        p_empno: String(keys.empno ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The employee was not restored.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("restore_erp_job", {
         p_jobcode: String(keys.jobcode ?? "").trim()

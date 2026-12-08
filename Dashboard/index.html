@@ -691,7 +691,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
               <button class="secondary-button" id="clear-search" type="button" hidden>Clear search</button>
               <div class="record-status-tabs" id="customer-status-filter" role="group" aria-label="Customer status" hidden>
                 <button class="record-status-tab" type="button" data-record-status="active" aria-pressed="true">Active</button>
-                <button class="record-status-tab" type="button" data-record-status="inactive" aria-pressed="false">Deleted Customers</button>
+                <button class="record-status-tab" type="button" data-record-status="inactive" aria-pressed="false"><span data-customer-inactive-label>Deleted Customers</span><span data-employee-inactive-label hidden>Archived Employees</span></button>
                 <button class="record-status-tab" type="button" data-record-status="all" aria-pressed="false">All</button>
               </div>
               <button class="primary-button" id="module-add" type="button" hidden></button>
@@ -1231,8 +1231,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordModalTitle.textContent = mode === "permanent-delete"
         ? "Permanently delete job history record?"
         : mode === "delete"
-        ? isJobHistory ? "Delete job history record?" : isCustomer ? "Delete Customer?" : "Mark record inactive?"
-        : mode === "restore" ? isCustomer ? "Restore Customer?" : "Restore inactive record?"
+        ? isJobHistory ? "Delete job history record?" : isCustomer ? "Delete Customer?" : action.moduleKey === "people" ? "Archive Employee?" : "Mark record inactive?"
+        : mode === "restore" ? isCustomer ? "Restore Customer?" : action.moduleKey === "people" ? "Restore Employee?" : "Restore inactive record?"
           : mode === "create" ? isCustomer ? "Add Customer" : action.moduleKey === "people" ? "Register Employee" : `Add ${action.entityLabel}`
             : mode === "edit" ? isCustomer ? "Edit Customer" : action.moduleKey === "people" ? "Edit Employee" : `Edit ${action.entityLabel}` : action.title;
       recordModalSubtitle.textContent = mode === "permanent-delete"
@@ -1310,10 +1310,14 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       } else {
         recordModalContent.innerHTML = isCustomer
           ? `<p>Move <strong>${entity}</strong> to Deleted Customers? The customer record will not be permanently removed.</p>`
-          : `<p>Are you sure you want to mark <strong>${entity}</strong> inactive? This does not hard-delete the record.</p>`;
+          : action.moduleKey === "people"
+            ? `<p>Archive <strong>${entity}</strong>? The employee record and separation date will be preserved.</p>`
+            : `<p>Are you sure you want to mark <strong>${entity}</strong> inactive? This does not hard-delete the record.</p>`;
         recordModalFooter.innerHTML = isCustomer
           ? `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Delete Customer</button>`
-          : `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Mark inactive</button>`;
+          : action.moduleKey === "people"
+            ? `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Archive Employee</button>`
+            : `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Mark inactive</button>`;
       }
       recordActionModal.hidden = false;
       (recordModalContent.querySelector("input,select") || recordModalFooter.querySelector("[data-modal-action='close']") || document.querySelector("#record-modal-close")).focus();
@@ -1972,6 +1976,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
         showToast(action.moduleKey === "customers" ? "Customer restored successfully."
+          : action.moduleKey === "people" ? "Employee restored successfully."
           : action.moduleKey === "pricing" ? "Price history entry restored successfully." : "Record restored.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
@@ -2036,6 +2041,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         closeRecordAction();
         showToast(action.moduleKey === "customers"
           ? "Customer archived successfully."
+          : action.moduleKey === "people" ? "Employee archived successfully."
           : action.moduleKey === "pricing" ? "Price history entry removed successfully."
           : action.moduleKey === "jobhistory" ? "Job history entry moved to Inactive." : "Record marked inactive.");
         if (activeView === action.moduleKey) void renderModuleRows();
@@ -2209,9 +2215,12 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       moduleSearch.value = "";
       activeRecordStatus = "active";
       document.querySelector("#clear-search").hidden = true;
-      const customerStatus = document.querySelector("#customer-status-filter");
-      customerStatus.hidden = key !== "customers";
-      customerStatus.querySelectorAll("[data-record-status]").forEach((button) => {
+      const statusFilter = document.querySelector("#customer-status-filter");
+      statusFilter.hidden = !["customers", "people"].includes(key);
+      statusFilter.setAttribute("aria-label", key === "people" ? "Employee archive status" : "Customer status");
+      statusFilter.querySelector("[data-customer-inactive-label]").hidden = key === "people";
+      statusFilter.querySelector("[data-employee-inactive-label]").hidden = key !== "people";
+      statusFilter.querySelectorAll("[data-record-status]").forEach((button) => {
         const selected = button.dataset.recordStatus === "active";
         button.setAttribute("aria-pressed", String(selected));
       });
@@ -2268,7 +2277,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           sortKey: activeSort.key,
           ascending: activeSort.ascending,
           organizationType,
-          recordStatus: activeView === "customers" ? activeRecordStatus : "active",
+          recordStatus: ["customers", "people"].includes(activeView) ? activeRecordStatus : "active",
           transactionNo: activeView === "payments" ? paymentTransactionFilter : "",
           dateFrom: activeView === "reports" ? "" : document.querySelector("#module-date-from").value,
           dateTo: activeView === "reports" ? "" : document.querySelector("#module-date-to").value,

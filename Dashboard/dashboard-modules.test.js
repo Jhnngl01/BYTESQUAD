@@ -251,7 +251,15 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_job", "update_erp_job", "soft_delete_erp_job", "restore_erp_job"].includes(name)) {
         return { data: { jobcode: args.p_jobcode }, error: null };
       }
-      if (["create_erp_employee", "update_erp_employee"].includes(name)) {
+      if (["create_erp_employee", "update_erp_employee", "archive_erp_employee", "restore_erp_employee"].includes(name)) {
+        if (name === "archive_erp_employee") {
+          const employee = rows.employee?.find((row) => row.empno === args.p_empno);
+          if (employee) employee.is_deleted = true;
+        }
+        if (name === "restore_erp_employee") {
+          const employee = rows.employee?.find((row) => row.empno === args.p_empno);
+          if (employee) employee.is_deleted = false;
+        }
         return { data: { empno: args.p_empno }, error: null };
       }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
@@ -1222,6 +1230,37 @@ test("employee registration and update route through trusted permission RPCs", a
     }),
     /Separation date cannot be earlier/
   );
+});
+
+test("employee archive and restore preserve separation dates", async () => {
+  const records = [{
+    empno: "E0001",
+    firstname: "Ada",
+    lastname: "Lovelace",
+    hiredate: "2020-01-02",
+    sepdate: "2025-12-31",
+    is_deleted: false
+  }];
+  const harness = createHarness({ rows: { employee: records } });
+
+  await harness.api.markRecordInactive(harness.client, "people", "departments", { empno: "E0001" });
+  assert.deepEqual(plain(harness.calls.find((call) => call.rpc === "archive_erp_employee").args), {
+    p_empno: "E0001"
+  });
+  assert.equal(records[0].is_deleted, true);
+  assert.equal(records[0].sepdate, "2025-12-31");
+
+  await harness.api.restoreRecord(harness.client, "people", "departments", { empno: "E0001" });
+  assert.deepEqual(plain(harness.calls.find((call) => call.rpc === "restore_erp_employee").args), {
+    p_empno: "E0001"
+  });
+  assert.equal(records[0].is_deleted, false);
+  assert.equal(records[0].sepdate, "2025-12-31");
+
+  const archived = await harness.api.load(harness.client, "people", {
+    page: 1, search: "", activeFilters: {}, sortKey: "name", ascending: true, recordStatus: "inactive"
+  });
+  assert(Array.isArray(archived.rows));
 });
 
 test("job CRUD routes through trusted permission RPCs", async () => {

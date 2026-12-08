@@ -364,6 +364,74 @@ test("account updates only submit role or status changes", async () => {
   await assert.rejects(api.updateAccount(client, account.id, { email: "other@example.test" }), /Only account role and status/);
 });
 
+test("account creation submits a validated pending User with normalized details", async () => {
+  const api = createAdminApi();
+  let request;
+  const pendingAccount = { ...account, name: "Hope User", email: "new@example.test", status: "pending" };
+  const client = {
+    functions: {
+      async invoke(name, options) {
+        request = { name, options };
+        return { data: { user: pendingAccount }, error: null };
+      }
+    }
+  };
+
+  const created = await api.createAccount(client, {
+    fullName: " Hope User ",
+    email: " New@Example.Test ",
+    password: "a-secure-password",
+    confirmation: "a-secure-password"
+  });
+
+  assert.equal(request.name, "manage-erp-users");
+  assert.deepEqual(JSON.parse(JSON.stringify(request.options.body)), {
+    action: "create-account",
+    fullName: "Hope User",
+    email: "new@example.test",
+    password: "a-secure-password",
+    confirmation: "a-secure-password"
+  });
+  assert.equal(created.status, "pending");
+  await assert.rejects(api.createAccount(client, {
+    fullName: "Hope User",
+    email: "new@example.test",
+    password: "short",
+    confirmation: "short"
+  }), /between 12 and 128 characters/);
+});
+
+test("profile updates submit only the normalized name and email", async () => {
+  const api = createAdminApi();
+  let request;
+  const client = {
+    functions: {
+      async invoke(name, options) {
+        request = { name, options };
+        return { data: { user: { ...account, name: "New Name", email: "new@example.test" } }, error: null };
+      }
+    }
+  };
+
+  const updated = await api.updateProfile(client, account.id, {
+    fullName: " New Name ",
+    email: " New@Example.Test "
+  });
+
+  assert.equal(request.name, "manage-erp-users");
+  assert.deepEqual(JSON.parse(JSON.stringify(request.options.body)), {
+    action: "update-profile",
+    userId: account.id,
+    fullName: "New Name",
+    email: "new@example.test"
+  });
+  assert.equal(updated.name, "New Name");
+  await assert.rejects(api.updateProfile(client, account.id, {
+    fullName: "New Name",
+    email: "not-an-email"
+  }), /valid email address/);
+});
+
 test("module permissions use the protected table and superadmin RPC", async () => {
   const api = createAdminApi();
   const calls = [];

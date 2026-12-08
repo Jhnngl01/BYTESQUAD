@@ -45,3 +45,26 @@ export function authorizeAccountChange(callerRole, targetRole, changes, {
   }
   return { allowed: true, reason: null };
 }
+
+export function authorizeProfileChange(callerRole, targetRole, {
+  callerId,
+  targetId,
+  targetIsPrimarySuperAdmin = false
+} = {}) {
+  if (callerRole !== "admin" && callerRole !== "superadmin") {
+    return { allowed: false, reason: "Active Admin or Super Admin access is required." };
+  }
+  if (callerId && targetId && callerId === targetId) {
+    return { allowed: false, reason: "You cannot change your own account." };
+  }
+  if (targetIsPrimarySuperAdmin || targetRole === "superadmin") {
+    return { allowed: false, reason: "Super Admin account profiles are protected." };
+  }
+  if (callerRole === "admin" && targetRole !== "user") {
+    return { allowed: false, reason: "Admins may edit User profiles only." };
+  }
+  if (callerRole === "superadmin" && targetRole !== "user" && targetRole !== "admin") {
+    return { allowed: false, reason: "Only User and Admin profiles may be edited." };
+  }
+  return { allowed: true, reason: null };
+}

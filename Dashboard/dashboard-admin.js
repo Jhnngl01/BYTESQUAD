@@ -248,6 +248,65 @@
     return data.user;
   }
 
+  async function createAccount(client, details) {
+    if (!details || typeof details !== "object" || Array.isArray(details)) {
+      throw new TypeError("Account details must be an object.");
+    }
+    const allowedKeys = new Set(["fullName", "email", "password", "confirmation"]);
+    if (Object.keys(details).some((key) => !allowedKeys.has(key))) {
+      throw new TypeError("Only name, email, and password details can be submitted.");
+    }
+    const fullName = typeof details.fullName === "string" ? details.fullName.trim() : "";
+    const email = typeof details.email === "string" ? details.email.trim().toLowerCase() : "";
+    const password = typeof details.password === "string" ? details.password : "";
+    const confirmation = typeof details.confirmation === "string" ? details.confirmation : "";
+    if (!fullName || fullName.length > 100) throw new TypeError("Enter a full name between 1 and 100 characters.");
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError("Enter a valid email address.");
+    if (password.length < 12 || password.length > 128) throw new TypeError("Use a password between 12 and 128 characters.");
+    if (password !== confirmation) throw new TypeError("Passwords do not match.");
+
+    const data = await invokeManagementFunction(client, {
+      action: "create-account",
+      fullName,
+      email,
+      password,
+      confirmation
+    });
+    if (!isAccount(data.user) || data.user.role !== "user" || data.user.status !== "pending") {
+      throw new TypeError("The account-management response did not contain a pending User account.");
+    }
+    return data.user;
+  }
+
+  async function updateProfile(client, userId, details) {
+    if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+      throw new TypeError("A valid account ID is required.");
+    }
+    if (!details || typeof details !== "object" || Array.isArray(details)) {
+      throw new TypeError("Profile details must be an object.");
+    }
+    const allowedKeys = new Set(["fullName", "email"]);
+    const keys = Object.keys(details);
+    if (keys.length !== 2 || keys.some((key) => !allowedKeys.has(key))) {
+      throw new TypeError("Both name and email must be provided.");
+    }
+    const fullName = typeof details.fullName === "string" ? details.fullName.trim() : "";
+    const email = typeof details.email === "string" ? details.email.trim().toLowerCase() : "";
+    if (!fullName || fullName.length > 100) throw new TypeError("Enter a full name between 1 and 100 characters.");
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError("Enter a valid email address.");
+
+    const data = await invokeManagementFunction(client, {
+      action: "update-profile",
+      userId,
+      fullName,
+      email
+    });
+    if (!isAccount(data.user) || data.user.id !== userId) {
+      throw new TypeError("The account-management response did not contain the updated profile.");
+    }
+    return data.user;
+  }
+
   async function loadModulePermissions(client, userId) {
     if (typeof userId !== "string" || !uuidPattern.test(userId)) {
       throw new TypeError("A valid account ID is required.");
@@ -362,6 +421,19 @@
       accountFeedback: get("#admin-feedback"),
       accountsBody: get("#admin-accounts-body"),
       accountCount: get("#admin-account-count"),
+      accountAdd: get("#admin-account-add"),
+      accountModal: get("#admin-account-modal"),
+      accountModalClose: get("#admin-account-close"),
+      accountModalCancel: get("#admin-account-cancel"),
+      accountForm: get("#admin-account-form"),
+      accountModalTitle: get("#admin-account-modal-title"),
+      accountName: get("#admin-account-name-input"),
+      accountEmail: get("#admin-account-email-input"),
+      accountPasswordFields: get("#admin-account-password-fields"),
+      accountPassword: get("#admin-account-password"),
+      accountConfirmation: get("#admin-account-confirmation"),
+      accountModalFeedback: get("#admin-account-modal-feedback"),
+      accountSave: get("#admin-account-save"),
       search: get("#admin-search"),
       loadMore: get("#admin-load-more"),
       refresh: get("#admin-refresh"),
@@ -385,6 +457,8 @@
       accountRequestId: 0,
       permissionRequestId: 0,
       savingPermissions: false,
+      savingAccount: false,
+      editingAccountId: "",
       open: false
     };
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -419,6 +493,9 @@
           return user.role === "superadmin" ? "<span>Protected account</span>" : "—";
         }
         const actions = [];
+        if (user.role === "user" || (role === "superadmin" && user.role === "admin")) {
+          actions.push(`<button class="admin-action" type="button" data-admin-edit="true" data-user-id="${escapeHtml(user.id)}">Edit</button>`);
+        }
         if (role === "superadmin") {
           if (user.role === "superadmin") {
             if (isPrimarySuperAdmin && !user.isPrimarySuperAdmin) {
@@ -466,6 +543,7 @@
       elements.loadMore.hidden = !state.hasMore;
       elements.loadMore.disabled = state.loading;
       elements.loadMore.textContent = state.loading ? "Loading…" : "Load more accounts";
+      elements.accountAdd.disabled = state.loading || state.savingAccount;
     };
     const renderPermissions = () => {
       if (!state.selectedPermissionUser) {
@@ -591,6 +669,71 @@
         }
       }
     };
+    const closeAccountModal = () => {
+      if (state.savingAccount) return;
+      elements.accountModal.hidden = true;
+      state.editingAccountId = "";
+      elements.accountAdd.focus?.();
+    };
+    const openAccountModal = (account = null) => {
+      state.editingAccountId = account?.id ?? "";
+      elements.accountModalTitle.textContent = account ? "Edit user" : "Add user";
+      elements.accountName.value = account?.name ?? "";
+      elements.accountEmail.value = account?.email ?? "";
+      elements.accountPassword.value = "";
+      elements.accountConfirmation.value = "";
+      elements.accountPasswordFields.hidden = Boolean(account);
+      elements.accountPassword.required = !account;
+      elements.accountConfirmation.required = !account;
+      setFeedback(elements.accountModalFeedback, "");
+      elements.accountSave.disabled = false;
+      elements.accountSave.textContent = account ? "Save changes" : "Create user";
+      elements.accountModal.hidden = false;
+      elements.accountName.focus?.();
+    };
+    const submitAccount = async (event) => {
+      event.preventDefault();
+      if (state.savingAccount) return;
+      const details = {
+        fullName: elements.accountName.value,
+        email: elements.accountEmail.value
+      };
+      const editingAccountId = state.editingAccountId;
+      state.savingAccount = true;
+      elements.accountSave.disabled = true;
+      elements.accountSave.textContent = editingAccountId ? "Saving…" : "Creating…";
+      elements.accountAdd.disabled = true;
+      setFeedback(elements.accountModalFeedback, "");
+      try {
+        if (editingAccountId) {
+          const updated = await updateProfile(client, editingAccountId, details);
+          state.accounts = state.accounts.map((account) => account.id === updated.id ? { ...account, ...updated } : account);
+          elements.accountModal.hidden = true;
+          state.editingAccountId = "";
+          setFeedback(elements.accountFeedback, "User profile updated.", "success");
+          renderAccounts();
+          if (role === "superadmin") renderPermissionAccounts();
+        } else {
+          await createAccount(client, {
+            ...details,
+            password: elements.accountPassword.value,
+            confirmation: elements.accountConfirmation.value
+          });
+          elements.accountModal.hidden = true;
+          state.editingAccountId = "";
+          await loadAccounts(true);
+          setFeedback(elements.accountFeedback, "User created with pending access.", "success");
+        }
+        elements.accountAdd.focus?.();
+      } catch (error) {
+        setFeedback(elements.accountModalFeedback, error?.message || "The user could not be saved.");
+      } finally {
+        state.savingAccount = false;
+        elements.accountSave.disabled = false;
+        elements.accountAdd.disabled = state.loading;
+        elements.accountSave.textContent = editingAccountId ? "Save changes" : "Create user";
+      }
+    };
     const selectTab = (name) => {
       state.activeTab = name === "permissions" && role === "superadmin" ? "permissions" : "accounts";
       const accountsSelected = state.activeTab === "accounts";
@@ -698,12 +841,32 @@
       available[nextIndex].click();
     });
     elements.refresh.addEventListener("click", () => void loadAccounts(true));
+    elements.accountAdd.addEventListener("click", () => openAccountModal());
+    elements.accountModalClose.addEventListener("click", closeAccountModal);
+    elements.accountModalCancel.addEventListener("click", closeAccountModal);
+    elements.accountForm.addEventListener("submit", (event) => void submitAccount(event));
+    elements.accountModal.addEventListener("click", (event) => {
+      if (event.target === elements.accountModal) closeAccountModal();
+    });
+    elements.accountModal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeAccountModal();
+    });
     elements.loadMore.addEventListener("click", () => void loadAccounts(false));
     elements.search.addEventListener("input", () => {
       state.search = elements.search.value;
       renderAccounts();
     });
     elements.accountsBody.addEventListener("click", (event) => {
+      const editButton = event.target.closest("[data-admin-edit]");
+      if (editButton) {
+        const account = state.accounts.find((entry) => entry.id === editButton.dataset.userId);
+        if (account && canManageAccount(role, account.role, {
+          isPrimarySuperAdmin,
+          isSelf: account.id === currentUserId,
+          targetIsPrimarySuperAdmin: account.isPrimarySuperAdmin === true
+        })) openAccountModal(account);
+        return;
+      }
       const button = event.target.closest("[data-admin-change]");
       if (button) void updateAccount(button);
     });
@@ -774,6 +937,8 @@
     openView: () => adminViewController?.open(),
     savePermissionBundle,
     saveModulePermission,
-    updateAccount
+    updateAccount,
+    createAccount,
+    updateProfile
   });
 })();

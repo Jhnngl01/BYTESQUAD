@@ -454,6 +454,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-heading h2{margin:0;color:#e0e8f7;font-size:19px;font-weight:600}
 .admin-heading p{margin:5px 0 0;color:#91a0bb;font-size:11px;line-height:1.55}
 .admin-heading .eyebrow{margin:0 0 5px;color:#8292ad;font:8px var(--mono);letter-spacing:1px;text-transform:uppercase}
+  .admin-heading-actions{display:flex;align-items:center;gap:8px}
 .admin-tabs{width:max-content;max-width:100%;padding:4px;display:flex;gap:4px;border-radius:6px;background:rgba(255,255,255,.04)}
 .admin-tab{min-height:32px;padding:0 13px;border:0;border-radius:4px;color:#91a0bb;background:transparent;cursor:pointer;font:500 11px var(--sans)}
 .admin-tab[aria-selected="true"]{color:#eef3ff;background:rgba(59,130,246,.2)}
@@ -475,6 +476,16 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-action{min-height:27px;padding:0 8px;border:1px solid var(--line);border-radius:4px;color:#cbd6ed;background:rgba(255,255,255,.025);cursor:pointer;font-size:9px}
 .admin-action:hover:not(:disabled){border-color:rgba(126,171,255,.35);color:#eaf2ff;background:rgba(59,130,246,.1)}
 .admin-action:disabled{opacity:.5;cursor:wait}
+  .admin-account-fields{display:grid;gap:14px}
+  .admin-account-field{display:grid;gap:6px;color:#cbd6e9;font-size:12px}
+  .admin-account-field input{width:100%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:5px;color:#eef3ff;background:#0b1120;font:12px var(--sans)}
+  .admin-account-field input:focus{border-color:rgba(126,171,255,.55);outline:2px solid rgba(126,171,255,.16)}
+  .admin-account-hint{margin:0;color:#91a0bb;font-size:11px}
+  .admin-account-dialog{width:min(560px,100%)}
+  #admin-account-modal .admin-account-form{min-height:0;display:flex;flex:1;flex-direction:column}
+  #admin-account-modal .record-modal-content{min-height:0;overflow-y:auto}
+  #admin-account-modal .admin-feedback{margin:0 20px;border:1px solid rgba(248,113,113,.2);border-radius:5px;color:#ffc1c1;background:rgba(220,70,70,.08)}
+  @media(max-width:560px){.admin-heading{align-items:stretch;flex-direction:column}.admin-heading-actions{justify-content:flex-start;flex-wrap:wrap}}
 .admin-load-more{align-self:center;min-height:32px;margin:12px;padding:0 13px;border:1px solid var(--line);border-radius:5px;color:#cbd6ed;background:rgba(255,255,255,.025);cursor:pointer;font-size:10px}
 .admin-permission-toolbar{justify-content:flex-start}
 .admin-permission-table{min-width:650px}
@@ -688,7 +699,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
                 <h2 id="admin-title">User Management</h2>
                 <p id="admin-role-guidance"></p>
               </div>
-              <button class="secondary-button" id="admin-refresh" type="button">Refresh accounts</button>
+              <div class="admin-heading-actions">
+                <button class="primary-button" id="admin-account-add" type="button">Add user</button>
+                <button class="secondary-button" id="admin-refresh" type="button">Refresh accounts</button>
+              </div>
             </header>
             <div class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Administrator sections">
               <button class="admin-tab" id="admin-accounts-tab" type="button" role="tab" aria-controls="admin-accounts-panel" aria-selected="true" tabindex="0" data-admin-tab="accounts">Accounts</button>
@@ -732,6 +746,44 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="record-modal-overlay" id="admin-account-modal" hidden>
+    <section class="record-modal admin-account-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-account-modal-title">
+      <header class="record-modal-header">
+        <div class="record-modal-heading-copy">
+          <h2 id="admin-account-modal-title">Add user</h2>
+          <p>New accounts begin with pending access.</p>
+        </div>
+        <button class="record-modal-close" id="admin-account-close" type="button" aria-label="Close dialog">×</button>
+      </header>
+      <form class="admin-account-form" id="admin-account-form">
+        <div class="record-modal-content">
+          <div class="admin-account-fields">
+            <label class="admin-account-field" for="admin-account-name-input">Full name
+              <input id="admin-account-name-input" name="fullName" type="text" maxlength="100" autocomplete="name" required>
+            </label>
+            <label class="admin-account-field" for="admin-account-email-input">Email address
+              <input id="admin-account-email-input" name="email" type="email" maxlength="254" autocomplete="email" required>
+            </label>
+            <div class="admin-account-fields" id="admin-account-password-fields">
+              <label class="admin-account-field" for="admin-account-password">Temporary password
+                <input id="admin-account-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+              </label>
+              <p class="admin-account-hint">Use at least 12 characters. The account will require approval before access.</p>
+              <label class="admin-account-field" for="admin-account-confirmation">Confirm password
+                <input id="admin-account-confirmation" name="confirmation" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="admin-feedback" id="admin-account-modal-feedback" role="alert" hidden></div>
+        <footer class="record-modal-footer">
+          <button class="secondary-button" id="admin-account-cancel" type="button">Cancel</button>
+          <button class="primary-button" id="admin-account-save" type="submit">Create user</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+
   <div class="record-modal-overlay" id="record-action-modal" hidden>
     <section class="record-modal" role="dialog" aria-modal="true" aria-labelledby="record-modal-title" aria-describedby="record-modal-subtitle">
       <header class="record-modal-header">

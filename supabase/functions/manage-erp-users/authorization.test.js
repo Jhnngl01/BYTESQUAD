@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorizeAccountChange, canViewAccount } from "./authorization.js";
+import { authorizeAccountChange, authorizeProfileChange, canViewAccount } from "./authorization.js";
 
 const ownerContext = {
   callerId: "owner-id",
@@ -103,4 +103,20 @@ test("account visibility preserves Admin scope and gives the Primary Super Admin
   assert.equal(canViewAccount("superadmin", "admin"), true);
   assert.equal(canViewAccount("superadmin", "superadmin", ownerContext), true);
   assert.equal(canViewAccount("user", "superadmin"), false);
+});
+
+test("profile edits follow account-management scope and protect self and Super Admins", () => {
+  assert.equal(authorizeProfileChange("admin", "user").allowed, true);
+  assert.equal(authorizeProfileChange("admin", "admin").allowed, false);
+  assert.equal(authorizeProfileChange("superadmin", "user").allowed, true);
+  assert.equal(authorizeProfileChange("superadmin", "admin").allowed, true);
+  assert.equal(authorizeProfileChange("superadmin", "superadmin").allowed, false);
+  assert.equal(authorizeProfileChange("superadmin", "user", {
+    callerId: "same-id",
+    targetId: "same-id"
+  }).allowed, false);
+  assert.equal(authorizeProfileChange("superadmin", "admin", {
+    targetIsPrimarySuperAdmin: true
+  }).allowed, false);
+  assert.equal(authorizeProfileChange("user", "user").allowed, false);
 });

@@ -1,9 +1,36 @@
 {
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
-      "destination": "/Frontend/homepage/"
+      "destination": "/Frontend/homepage/",
+      "permanent": false
+    },
+    {
+      "source": "/homepage",
+      "destination": "/Frontend/homepage/",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "destination": "/Frontend/Login/",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/Frontend/Dashboard/",
+      "permanent": false
+    },
+    {
+      "source": "/store",
+      "destination": "/Frontend/Store/store.html",
+      "permanent": false
+    },
+    {
+      "source": "/shop",
+      "destination": "/Frontend/Store/store.html",
+      "permanent": false
     }
   ]
 }

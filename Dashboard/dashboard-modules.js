@@ -683,6 +683,17 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "customers") {
+      const customerNo = String(keys.custno ?? "").trim();
+      const result = throwIfError(await client.rpc("soft_delete_erp_customer", {
+        p_custno: customerNo
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The customer was not archived.");
+      }
+      return true;
+    }
+
     let query = filterActiveRecord(client.from(config.table).update({ is_deleted: true }), config.table);
     for (const key of config.keys) query = query.eq(key, keys[key]);
     const result = throwIfError(await query.select(config.keys.join(",")));
@@ -707,6 +718,17 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "customers") {
+      const customerNo = String(keys.custno ?? "").trim();
+      const result = throwIfError(await client.rpc("restore_erp_customer", {
+        p_custno: customerNo
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The customer was not restored.");
+      }
+      return true;
+    }
+
     let query = client.from(config.table).update({ is_deleted: false }).eq("is_deleted", true);
     for (const key of config.keys) query = query.eq(key, keys[key]);
     const result = throwIfError(await query.select(config.keys.join(",")));

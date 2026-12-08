@@ -221,6 +221,16 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       calls.push({ rpc: name, args });
       if (name === "create_erp_customer") return { data: { custno: args.p_custno }, error: null };
       if (name === "update_erp_customer") return { data: { custno: args.p_custno }, error: null };
+      if (name === "soft_delete_erp_customer") {
+        const customer = rows.customer?.find((row) => row.custno === args.p_custno);
+        if (customer) customer.is_deleted = true;
+        return { data: { custno: args.p_custno, is_deleted: true }, error: null };
+      }
+      if (name === "restore_erp_customer") {
+        const customer = rows.customer?.find((row) => row.custno === args.p_custno);
+        if (customer) customer.is_deleted = false;
+        return { data: { custno: args.p_custno, is_deleted: false }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -350,16 +360,21 @@ test("mark inactive requires update and delete permissions and uses the schema s
 
   const permitted = createHarness({ rows: { customer: [{ custno: "C0001", is_deleted: null }] } });
   await permitted.api.markRecordInactive(permitted.client, "customers", "departments", { custno: "C0001" });
-  const update = permitted.calls.find((call) => call.table === "customer" && call.updateValues);
-  assert.deepEqual(plain(update.updateValues), { is_deleted: true });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "soft_delete_erp_customer").args), {
+    p_custno: "C0001"
+  });
+  assert.equal(permitted.calls.some((call) => call.table === "customer" && call.updateValues), false);
 
   const schemaMismatch = createHarness({
     rows: { customer: [{ custno: "C0001" }] },
     missingSoftDeleteTables: ["customer"]
   });
+  await schemaMismatch.api.load(schemaMismatch.client, "customers", {
+    page: 1, search: "", activeFilters: {}, sortKey: "name", ascending: true, recordStatus: "active"
+  });
   await assert.rejects(
     schemaMismatch.api.markRecordInactive(schemaMismatch.client, "customers", "departments", { custno: "C0001" }),
-    (error) => /is_deleted does not exist/.test(error.message)
+    (error) => /is_deleted.*missing|is_deleted does not exist/.test(error.message)
   );
 });
 
@@ -397,18 +412,23 @@ test("status filters and restoration use only the soft-delete flag", async () =>
   assert.equal(all.total, 2);
 
   await harness.api.restoreRecord(harness.client, "customers", "departments", { custno: "C0002" });
+  assert.deepEqual(plain(harness.calls.find((call) => call.rpc === "restore_erp_customer").args), {
+    p_custno: "C0002"
+  });
   const restore = harness.calls.find((call) => call.table === "customer" && call.updateValues?.is_deleted === false);
-  assert.deepEqual(plain(restore.updateValues), { is_deleted: false });
-  assert(restore.filters.some((filter) => filter.type === "eq" && filter.field === "is_deleted" && filter.value === true));
+  assert.equal(restore, undefined);
   assert.equal(records[1].is_deleted, false);
 
   const missingColumn = createHarness({
     rows: { customer: [{ custno: "C0002", is_deleted: true }] },
     missingSoftDeleteTables: ["customer"]
   });
+  await missingColumn.api.load(missingColumn.client, "customers", {
+    page: 1, search: "", activeFilters: {}, sortKey: "name", ascending: true, recordStatus: "all"
+  });
   await assert.rejects(
     missingColumn.api.restoreRecord(missingColumn.client, "customers", "departments", { custno: "C0002" }),
-    (error) => /is_deleted does not exist/.test(error.message)
+    (error) => /is_deleted.*missing|is_deleted does not exist/.test(error.message)
   );
 });
 

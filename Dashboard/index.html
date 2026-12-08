@@ -1289,17 +1289,23 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           : action.moduleKey === "customers" ? "Save Changes" : "Save changes";
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-primary" type="submit" form="record-edit-form" data-modal-action="save">${buttonLabel}</button>`;
       } else if (mode === "restore") {
-        recordModalContent.innerHTML = `<p>Restore <strong>${entity}</strong> to the active records?</p>`;
+        recordModalContent.innerHTML = isCustomer
+          ? `<p>Restore <strong>${entity}</strong> to the Active Customer List?</p>`
+          : `<p>Restore <strong>${entity}</strong> to the active records?</p>`;
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-primary" type="button" data-modal-action="confirm-restore">Restore</button>`;
       } else if (mode === "permanent-delete") {
         recordModalContent.innerHTML = `<p>Permanently delete <strong>${entity}</strong>? This cannot be undone.</p>`;
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-permanent-delete">Delete permanently</button>`;
       } else if (isJobHistory) {
-        recordModalContent.innerHTML = `<p>Delete <strong>${entity}</strong>? This moves the entry to Inactive; you can restore it later.</p>`;
+        recordModalContent.innerHTML = isCustomer
+          ? `<p>Archive <strong>${entity}</strong>? The customer will move to Inactive and can be restored later.</p>`
+          : `<p>Delete <strong>${entity}</strong>? This moves the entry to Inactive; you can restore it later.</p>`;
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Delete</button>`;
       } else {
         recordModalContent.innerHTML = `<p>Are you sure you want to mark <strong>${entity}</strong> inactive? This does not hard-delete the record.</p>`;
-        recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Mark inactive</button>`;
+        recordModalFooter.innerHTML = isCustomer
+          ? `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Archive Customer</button>`
+          : `<button type="button" data-modal-action="close">Cancel</button><button class="record-danger" type="button" data-modal-action="confirm-delete">Mark inactive</button>`;
       }
       recordActionModal.hidden = false;
       (recordModalContent.querySelector("input,select") || recordModalFooter.querySelector("[data-modal-action='close']") || document.querySelector("#record-modal-close")).focus();
@@ -1953,7 +1959,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         recordActionPending = false;
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
-        showToast("Record restored.");
+        showToast(action.moduleKey === "customers" ? "Customer restored successfully." : "Record restored.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
         setRecordActionError(error);
@@ -2015,7 +2021,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         recordActionPending = false;
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
-        showToast(action.moduleKey === "jobhistory" ? "Job history entry moved to Inactive." : "Record marked inactive.");
+        showToast(action.moduleKey === "customers"
+          ? "Customer archived successfully."
+          : action.moduleKey === "jobhistory" ? "Job history entry moved to Inactive." : "Record marked inactive.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
         setRecordActionError(error);

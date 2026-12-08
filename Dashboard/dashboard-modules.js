@@ -1280,7 +1280,7 @@
     if (!await hasReadPermission(client, spec.permission)) {
       throw new Error("You do not have read permission for the People module.");
     }
-    const includeJobHistory = await hasReadPermission(client, "jobhistory");
+    const includeJobHistory = await hasReadPermission(client, "jobhistory", true);
     const offset = (state.page - 1) * pageSize;
     const selectBase = includeJobHistory
       ? `${spec.select},jobhistory(effdate,jobcode,deptcode,change_type,previous_jobcode,previous_deptcode,previous_salary,new_salary,reason,job(jobdesc),department(deptname))`
@@ -1348,8 +1348,8 @@
               changeType: assignment.change_type,
               previousJobCode: assignment.previous_jobcode,
               previousDepartmentCode: assignment.previous_deptcode,
-              previousSalary: assignment.previous_salary,
-              newSalary: assignment.new_salary,
+              previousSalary: includeJobHistory ? assignment.previous_salary : null,
+              newSalary: includeJobHistory ? assignment.new_salary : null,
               reason: assignment.reason
             })).sort((left, right) => {
               if (!left.effectiveDate) return right.effectiveDate ? 1 : 0;
@@ -1430,7 +1430,7 @@
     if (state.parentValue == null || state.parentValue === "") {
       throw new TypeError("The related record list requires its parent key.");
     }
-    if (!await hasReadPermission(client, spec.permission)) {
+    if (!await hasReadPermission(client, spec.permission, true)) {
       throw new Error(`You do not have read permission for the ${moduleKey} records.`);
     }
     return loadPagedTable(client, spec, state, {

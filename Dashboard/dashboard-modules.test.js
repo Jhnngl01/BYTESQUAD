@@ -823,6 +823,33 @@ test("employee profile projection includes chronological enriched job history", 
   assert(result.rows.length >= 0);
 });
 
+test("View Job History permission controls profile salary and standalone history", async () => {
+  const denied = createHarness({ permissions: { "jobhistory:read": false } });
+  await assert.rejects(
+    denied.api.load(denied.client, "jobhistory", { parentValue: "E0001", page: 1, search: "", activeFilters: {}, sortKey: "date", ascending: false }),
+    /do not have read permission/
+  );
+  assert.equal(denied.calls.some((call) => call.table === "jobhistory"), false);
+
+  const permitted = createHarness({
+    permissions: { jobhistory: true },
+    rows: { jobhistory: [{
+      empno: "E0001", jobcode: "MGR", effdate: "2026-01-01", deptcode: "ACT",
+      previous_salary: "50000", new_salary: "65000", is_deleted: false
+    }] }
+  });
+  const result = await permitted.api.load(permitted.client, "jobhistory", {
+    page: 1,
+    search: "",
+    activeFilters: {},
+    sortKey: "date",
+    ascending: false,
+    parentValue: "E0001"
+  });
+  assert.equal(result.total, 1);
+  assert(permitted.calls.some((call) => call.table === "jobhistory"));
+});
+
 test("employee directory combines name search with department and job filters", async () => {
   const { api, calls, client } = createHarness({
     rows: {

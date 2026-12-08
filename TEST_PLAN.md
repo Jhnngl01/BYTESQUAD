@@ -209,3 +209,18 @@ During Sprint 2 execution, all 37 automated test cases in `Dashboard/sprint2-hr.
 
 ### Payment Module Defect Logged
 * **BUG-07 (High — `Dashboard/dashboard-modules.js`):** Recording a negative payment (`TC-PAY-04`) or a payment exceeding the transaction's outstanding balance (`TC-PAY-05`) is currently accepted instead of being rejected by validation.
+
+## 17. Report Test Cases: All Seven Reports, Rights, and Print/PDF
+
+| Test ID | Scenario / Objective | Preconditions | Test Steps | Expected Result | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **TC-RPT-01** | Top Customers report aggregates dated sales by customer | Customer `C1` has sale `T1` (`quantity: 2` of `P1` at `$5.00`). | Call `load(client, "reports", state({ reportType: "topCustomers" }))`. | Aggregates customer sales accurately and displays `"$10.00"`. | Pass |
+| **TC-RPT-02** | Product Master List report shows current effective price | Product `P1` (`Widget`) has effective price `$3.50` on `"2025-01-01"`. | Call `load(client, "reports", state({ reportType: "productMaster" }))`. | Displays formatted unit price `"$3.50"` alongside product details. | Pass |
+| **TC-RPT-03** | Top Products report ranks items by estimated sales total | Product `P1` has sale `T1` (`quantity: 3` at `$2.00`). | Call `load(client, "reports", state({ reportType: "topProducts" }))`. | Ranks `P1` with total estimated sales of `"$6.00"`. | Pass |
+| **TC-RPT-04** | Active Employees report excludes separated staff | Active employee `E1` (`sepdate: null`) and separated employee `E2` (`sepdate: "2022-01-01"`) exist. | Call `load(client, "reports", state({ reportType: "activeEmployees" }))`. | Returns only active staff (`total === 1`, employee `E1`). | Pass |
+| **TC-RPT-05** | All Employees report includes separated employees with status | Separated employee `E2` (`sepdate: "2022-01-01"`) exists. | Call `load(client, "reports", state({ reportType: "allEmployees" }))`. | Includes separated employee `E2` (`total === 1`) with status `"Separated"`. | Pass |
+| **TC-RPT-06** | Employee Job History report resolves job and department descriptions | Job history record links `E1` to `MGR` (`Manager`) and `OPS` (`Operations`). | Call `load(client, "reports", state({ reportType: "employeeJobHistory" }))`. | Displays formatted strings `"MGR — Manager"` and `"OPS — Operations"`. | Pass |
+| **TC-RPT-07** | Top Sales report uses historical price effective on the sale date | Sale `T1` (`2025-02-01`, `qty: 2`) falls between `$5` (`2025-01-01`) and `$9` (`2025-03-01`). | Call `load(client, "reports", state({ reportType: "topSales" }))`. | Calculates line total using the `$5` historical price (`"$10.00"`). | Pass |
+| **TC-RPT-08** | Payment Report displays receipt number, date, transaction, and formatted amount | Payment `R1` (`2025-01-01`, `amount: 7`, `transno: "T1"`) exists. | Call `load(client, "reports", state({ reportType: "payments" }))`. | Returns row `["R1", "2025-01-01", "T1", "$7.00"]`. | Pass |
+| **TC-RPT-09** | Data Source Summary counts only permitted module sources | `customer` and `product` rows exist; `products` read permission is `false`. | Call `load(client, "reports", state({ reportType: "sources" }))`. | Includes `"Customers"` count and omits `"Products"` when read access is denied. | Pass |
+| **TC-RPT-10** | Report search/pagination and Print / Save as PDF controls are wired | `Dashboard/index.html` and report loader are loaded. | Load report with search/pagination state and inspect `#report-print` and `#report-pdf` handlers. | Report returns paginated rows and both Print and Save as PDF buttons trigger `window.print()`. | Pass |

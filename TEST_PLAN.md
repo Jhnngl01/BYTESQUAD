@@ -86,3 +86,10 @@
 | **REG-S1-03** | Product and current price workflow remains effective-date based | Product `P1` exists with price history `{ effdate: "2000-01-01", unitprice: "5", is_deleted: false }`. | Load the Products list (`load(client, "products", state({ sortKey: "description" }))`). | Product row displays the formatted effective unit price (`$5.00`). | Pass |
 | **REG-S1-04** | Login UI exposes password reset and registration request views | `Login/index.html` markup is loaded. | Inspect the login page HTML for recovery and registration form elements. | Both `id="recovery-form"` and `id="register-form"` are present in the login UI. | Pass |
 | **REG-S1-05** | Soft delete and restore do not physically remove a customer | Customer `C1` exists with `is_deleted: false`. | Call `markRecordInactive(client, "customers", "", { custno: "C1" })` and inspect the `customer` store. | Record remains in the `customer` table (`length === 1`) with `is_deleted` set to `true`. | Pass |
+
+## 7. Sprint 1 Defect Summary and Fix Verification
+
+| Bug ID | Module / File | Severity | Steps to Reproduce | Actual Behavior | Expected Behavior | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **BUG-05** | Customer/Product soft delete — `Dashboard/dashboard-modules.js` | High | Mark a Customer with active Sales (`TC-DEL-06`), or a Product with active price-history/sales-detail records (`TC-DEL-07`), inactive. | Inactivation succeeds despite active related records (`is_deleted` is updated to `true`). | Block inactivation while active child/related records exist and display a clear relationship error message. | Open |
+| **BUG-06** | Product price history — `Dashboard/dashboard-modules.js` | Medium | Create a price-history record with a blank unit price (`TC-PROD-11`: `unitprice: ""`). | Blank price is accepted instead of throwing a required-field validation error. | Reject blank unit prices and require a valid numeric price between `0.01` and `99999999.99` (up to 2 decimal places). | Open |

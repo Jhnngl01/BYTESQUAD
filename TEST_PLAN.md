@@ -243,3 +243,45 @@ During Sprint 2 execution, all 37 automated test cases in `Dashboard/sprint2-hr.
 | **REG-ALL-04** | Employee and job-history reads require their individual rights | `employees` read is `false` (for `people`) and `jobhistory` read is `false` (for `jobhistory`). | Attempt `load` on `"people"` and `"jobhistory"` (`parentValue: "E1"`). | Both requests are rejected with `read permission` errors independently. | Pass |
 | **REG-ALL-05** | Payment totals preserve cents and reject malformed amounts | Payment helper `summarizePaymentAmounts` is loaded. | Pass `[{ amount: "1.25" }, { amount: "2.75" }]` and `[{ amount: "invalid" }]` into `summarizePaymentAmounts`. | Valid amounts return `totalPaidCents: 400`; malformed input returns `totalPaidCents: null`. | Pass |
 | **REG-ALL-06** | Role permissions restrict report access to authorized modules | User is authenticated; `reports` permission is `false`. | Attempt to call `load(client, "reports", state({ reportType: "payments" }))`. | Request is rejected with a `Reports` permission error. | Pass |
+
+## 20. Final Test Sign-Off Report
+
+### 20.1 Overall Execution Summary
+Automated and manual QA verification was executed across all modules of the **Hope, Inc. ERP** application using Node's native test runner (`node --test`). Across **10 test suites** (`183` total test cases), **171 passed** and **12 failed** due to five documented open defects (`BUG-03` through `BUG-07`).
+
+| Scope / Module | Executed Results | Status |
+| :--- | :--- | :--- |
+| Master QA Test Plan & Strategy | Documentation baseline established | Complete |
+| Customer Master Data | 15 Pass | Complete |
+| Product Master Data & Price History | 11 Pass, 1 Fail (`BUG-06`) | Complete |
+| Soft Delete & Restore Integrity | 6 Pass, 2 Fail (`BUG-05`) | Complete |
+| Customer & Product Per-Right Permissions | 8 Pass | Complete |
+| Sprint 1 Regression | 5 Pass | Complete |
+| Sprint 1 Defect Summary & Verification | Defect log documented (`BUG-05`, `BUG-06`) | Complete |
+| Department & Job Master Data | 12 Pass | Complete |
+| Employee Profile & Master Data | 8 Pass | Complete |
+| Job History & Promotions/Transfers | 6 Pass | Complete |
+| HR Module Per-Right Permissions | 6 Pass | Complete |
+| Sprint 2 Regression | 5 Pass | Complete |
+| Sprint 2 Defect Summary & Verification | Zero Sprint 2 defects found | Complete |
+| Final DB Review: Migrations, Backup & Docs | 6 Fail (`BUG-03`, `BUG-04`) | Complete |
+| Sales Transaction & Price-as-of-Date | 8 Pass | Complete |
+| Payment & Balance Tests | 5 Pass, 2 Fail (`BUG-07`) | Complete |
+| Report Tests (All Seven Reports & Print/PDF) | 10 Pass | Complete |
+| End-to-End Workflow Test | 2 Pass, 1 Fail (`BUG-05`) | Complete |
+| Full Regression Across All Modules | 6 Pass | Complete |
+| Final Test Sign-Off Report | Final QA summary & release recommendation | Complete |
+
+### 20.2 Open Defects Summary
+
+| Bug ID | Severity | Module / File | Summary | Linked Test Cases | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **BUG-03** | High | Database Setup (`supabase/`) | SQL migration files are missing from `supabase/migrations/`, preventing automated schema rebuild, constraint, RLS, and trigger verification. | `DB-CHK-01`–`DB-CHK-05` | Open |
+| **BUG-04** | Low | Documentation (`README.md`) | Database backup (`pg_dump`), restore (`pg_restore`), and rebuild commands are not documented. | `DB-CHK-06` | Open |
+| **BUG-05** | High | Soft Delete (`Dashboard/dashboard-modules.js`) | Customers with active sales and products with active price-history/sales-detail records can still be marked inactive. | `TC-DEL-06`, `TC-DEL-07`, `E2E-03` | Open |
+| **BUG-06** | Medium | Pricing (`Dashboard/dashboard-modules.js`) | Blank unit price (`""`) is accepted instead of triggering a required-field validation error. | `TC-PROD-11` | Open |
+| **BUG-07** | High | Payments (`Dashboard/dashboard-modules.js`) | Negative payment amounts and overpayments exceeding the transaction balance are accepted. | `TC-PAY-04`, `TC-PAY-05` | Open |
+
+### 20.3 Final Release Sign-Off Recommendation
+* **Release Readiness Decision:** **Conditional Hold — Fix High-Severity Defects Prior to Production Deployment**
+* **Sign-Off Notes:** Core CRUD workflows, role-based access controls, effective-date pricing calculations, HR isolation (excluding salary), and all seven reporting modules passed verification (`171/183` tests passing). Final production sign-off is contingent on resolving the three High-severity defects (`BUG-03` missing SQL migrations, `BUG-05` soft-delete referential integrity checks, and `BUG-07` negative/overpayment validation) along with `BUG-06` and `BUG-04`, followed by a re-run of `node --test`.

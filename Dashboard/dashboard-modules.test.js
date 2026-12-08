@@ -632,6 +632,48 @@ test("products expose catalog columns plus the latest current price and effectiv
   ]);
 });
 
+test("products combine search, unit filters, status, and pagination", async () => {
+  const { api, calls, client } = createHarness({
+    rows: {
+      product: [
+        { prodcode: "P00001", description: "Widget Blue", unit: "pc", is_deleted: false },
+        { prodcode: "P00002", description: "Widget Red", unit: "pc", is_deleted: true },
+        { prodcode: "P00003", description: "Widget Meter", unit: "mtr", is_deleted: false }
+      ]
+    }
+  });
+
+  const inactive = await api.load(client, "products", {
+    page: 1,
+    search: "Widget",
+    activeFilters: { unit: ["pc"] },
+    sortKey: "description",
+    ascending: true,
+    recordStatus: "inactive"
+  });
+
+  assert.equal(inactive.total, 1);
+  assert.equal(inactive.actionRows[0].keys.prodcode, "P00002");
+  const productRequest = calls.find((call) => call.table === "product");
+  assert(productRequest.filters.some((filter) =>
+    filter.type === "eq" && filter.field === "is_deleted" && filter.value === true
+ ));
+  assert.deepEqual(plain(productRequest.filters.find((filter) => filter.type === "in").values), ["pc"]);
+  assert.match(productRequest.filters.find((filter) =>
+    filter.type === "or" && filter.expression.includes("prodcode")
+  ).expression, /description\.ilike/);
+
+  const invalidFilter = await api.load(client, "products", {
+    page: 1,
+    search: "Widget",
+    activeFilters: { unit: ["invalid"] },
+    sortKey: "description",
+    ascending: true,
+    recordStatus: "active"
+  });
+  assert.equal(invalidFilter.total, 2);
+});
+
 test("products do not request price history without pricing read permission", async () => {
   const { api, calls, client } = createHarness({
     permissions: { pricing: false },

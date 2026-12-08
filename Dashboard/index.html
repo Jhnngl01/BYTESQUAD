@@ -794,7 +794,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
   <script>
     const datasets = {
       customers: { title: "Customer List", emptyMessage: "No customer records are available." },
-      products: { title: "Products", emptyMessage: "No product records are available." },
+      products: { title: "Product List", emptyMessage: "No product records are available." },
       people: { title: "Human Resources", emptyMessage: "No employee records are available." },
       sales: { title: "Sales", emptyMessage: "No sales transactions are available." },
       payments: { title: "Payments", emptyMessage: "No payment records are available." },
@@ -2116,7 +2116,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         : datasets[activeView].title;
     const moduleToolbarTitle = () => ({
       customers: "Customer List",
-      products: "Product Management",
+      products: "Product List",
       people: "Employees",
       sales: "Sales Management",
       payments: "Payment Management",
@@ -2189,19 +2189,24 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       document.querySelector("#module-table-title").textContent = moduleToolbarTitle();
       document.querySelector("#module-caption").textContent = "Authenticated Supabase records · permission-gated actions";
       const placeholder = key === "reports" ? "Search report..." : `Search ${activeSectionTitle().toLowerCase()}...`;
-      moduleSearch.placeholder = key === "customers" ? "Search customer ID, name, or address..." : placeholder;
+      moduleSearch.placeholder = key === "customers"
+        ? "Search customer ID, name, or address..."
+        : key === "products" ? "Search product code or description..." : placeholder;
       moduleSearch.value = "";
       activeRecordStatus = "active";
       document.querySelector("#clear-search").hidden = true;
-      const customerStatus = document.querySelector("#customer-status-filter");
-      customerStatus.hidden = key !== "customers";
-      customerStatus.querySelectorAll("[data-record-status]").forEach((button) => {
+      const statusFilter = document.querySelector("#customer-status-filter");
+      const showsStatus = ["customers", "products"].includes(key);
+      statusFilter.hidden = !showsStatus;
+      statusFilter.setAttribute("aria-label", key === "products" ? "Product status" : "Customer status");
+      statusFilter.querySelectorAll("[data-record-status]").forEach((button) => {
         const selected = button.dataset.recordStatus === "active";
         button.setAttribute("aria-pressed", String(selected));
       });
       document.querySelector("#page-subtitle").textContent = key === "customers"
         ? "Search and filter verified customer records. Results follow your current customer permissions."
-        : key === "people" ? "Employee records visible under your current permissions."
+        : key === "products" ? "Search and filter the verified product catalog. Results follow your current product permissions."
+          : key === "people" ? "Employee records visible under your current permissions."
           : "Here’s what’s happening across your workspace today.";
       document.querySelector("#report-actions").hidden = key !== "reports";
       reportTabs.hidden = key !== "reports";
@@ -2252,7 +2257,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           sortKey: activeSort.key,
           ascending: activeSort.ascending,
           organizationType,
-          recordStatus: activeView === "customers" ? activeRecordStatus : "active",
+          recordStatus: ["customers", "products"].includes(activeView) ? activeRecordStatus : "active",
           transactionNo: activeView === "payments" ? paymentTransactionFilter : "",
           dateFrom: activeView === "reports" ? "" : document.querySelector("#module-date-from").value,
           dateTo: activeView === "reports" ? "" : document.querySelector("#module-date-to").value,

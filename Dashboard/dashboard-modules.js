@@ -288,14 +288,19 @@
         permission: "jobhistory",
         keys: ["empno", "jobcode", "effdate"],
         createFields: [
-          { key: "empno", label: "Employee #", type: "text", maxLength: 5, nullable: false },
-          { key: "jobcode", label: "Job code", type: "text", maxLength: 4, nullable: false },
+          { key: "empno", label: "Employee #", type: "text", maxLength: 5, nullable: false, readOnly: true },
+          { key: "change_type", label: "Employment change type", type: "select", options: ["Promotion", "Department Transfer", "Position Change", "Salary Adjustment", "Other"] },
+          { key: "jobcode", label: "New job position", type: "text", maxLength: 4, nullable: false },
           { key: "effdate", label: "Effective date", type: "date", nullable: false },
-          { key: "deptcode", label: "Department code", type: "text", maxLength: 4 }
+          { key: "deptcode", label: "New department code", type: "text", maxLength: 4 },
+          { key: "reason", label: "Reason or remarks", type: "text", maxLength: 500 }
         ],
         fields: [
-          { key: "jobcode", label: "Job code", type: "text", maxLength: 4, nullable: false },
-          { key: "deptcode", label: "Department code", type: "text", maxLength: 4 }
+          { key: "change_type", label: "Employment change type", type: "select", options: ["Promotion", "Department Transfer", "Position Change", "Salary Adjustment", "Other"] },
+          { key: "effdate", label: "Effective date", type: "date", nullable: false },
+          { key: "jobcode", label: "New job position", type: "text", maxLength: 4, nullable: false },
+          { key: "deptcode", label: "New department code", type: "text", maxLength: 4 },
+          { key: "reason", label: "Reason or remarks", type: "text", maxLength: 500 }
         ]
       }
     },
@@ -621,6 +626,27 @@
       return true;
     }
 
+    if (moduleKey === "jobhistory") {
+      const oldEffDate = String(keys.effdate ?? "").trim();
+      const result = throwIfError(await client.rpc("update_erp_job_history", {
+        p_empno: String(keys.empno ?? "").trim(),
+        p_old_effdate: oldEffDate,
+        p_jobcode: updates.jobcode,
+        p_effdate: updates.effdate ?? oldEffDate,
+        p_deptcode: updates.deptcode ?? null,
+        p_change_type: updates.change_type ?? null,
+        p_previous_jobcode: updates.previous_jobcode ?? null,
+        p_previous_deptcode: updates.previous_deptcode ?? null,
+        p_previous_salary: updates.previous_salary ?? null,
+        p_new_salary: updates.new_salary ?? null,
+        p_reason: updates.reason ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job history entry was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("update_erp_job", {
         p_jobcode: String(keys.jobcode ?? "").trim(),
@@ -727,6 +753,25 @@
       }));
       if (!result.data || typeof result.data !== "object") {
         throw new Error("The employee was not registered.");
+      }
+      return true;
+    }
+
+    if (moduleKey === "jobhistory") {
+      const result = throwIfError(await client.rpc("create_erp_job_history", {
+        p_empno: record.empno,
+        p_jobcode: record.jobcode,
+        p_effdate: record.effdate,
+        p_deptcode: record.deptcode ?? null,
+        p_change_type: record.change_type ?? null,
+        p_previous_jobcode: record.previous_jobcode ?? null,
+        p_previous_deptcode: record.previous_deptcode ?? null,
+        p_previous_salary: record.previous_salary ?? null,
+        p_new_salary: record.new_salary ?? null,
+        p_reason: record.reason ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The job history entry was not created.");
       }
       return true;
     }

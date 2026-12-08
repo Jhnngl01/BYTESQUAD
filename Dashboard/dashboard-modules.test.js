@@ -251,6 +251,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_job", "update_erp_job", "soft_delete_erp_job", "restore_erp_job"].includes(name)) {
         return { data: { jobcode: args.p_jobcode }, error: null };
       }
+      if (["create_erp_job_history", "update_erp_job_history"].includes(name)) {
+        return { data: { empno: args.p_empno, effdate: args.p_effdate ?? args.p_old_effdate }, error: null };
+      }
       if (["create_erp_employee", "update_erp_employee", "archive_erp_employee", "restore_erp_employee"].includes(name)) {
         if (name === "archive_erp_employee") {
           const employee = rows.employee?.find((row) => row.empno === args.p_empno);
@@ -1114,6 +1117,66 @@ test("price history changes use effective-date RPCs", async () => {
   );
 });
 
+test("job history create and edit preserve change details and effective dates", async () => {
+  const permitted = createHarness({ rows: { jobhistory: [] } });
+
+  await permitted.api.createRecord(permitted.client, "jobhistory", "departments", {
+    empno: "E0001",
+    jobcode: "MGR",
+    effdate: "2026-06-01",
+    deptcode: "ACT",
+    change_type: "Promotion",
+    reason: "Promoted to senior manager"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_job_history").args), {
+    p_empno: "E0001",
+    p_jobcode: "MGR",
+    p_effdate: "2026-06-01",
+    p_deptcode: "ACT",
+    p_change_type: "Promotion",
+    p_previous_jobcode: null,
+    p_previous_deptcode: null,
+    p_previous_salary: null,
+    p_new_salary: null,
+    p_reason: "Promoted to senior manager"
+  });
+
+  await permitted.api.writeRecord(permitted.client, "jobhistory", "departments", {
+    empno: "E0001",
+    jobcode: "MGR",
+    effdate: "2026-06-01"
+  }, {
+    effdate: "2026-07-01",
+    jobcode: "MGR",
+    deptcode: "ACT",
+    change_type: "Department Transfer",
+    reason: "Transferred to operations"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_job_history").args), {
+    p_empno: "E0001",
+    p_old_effdate: "2026-06-01",
+    p_jobcode: "MGR",
+    p_effdate: "2026-07-01",
+    p_deptcode: "ACT",
+    p_change_type: "Department Transfer",
+    p_previous_jobcode: null,
+    p_previous_deptcode: null,
+    p_previous_salary: null,
+    p_new_salary: null,
+    p_reason: "Transferred to operations"
+  });
+
+  const deniedCreate = createHarness({ permissions: { "jobhistory:create": false } });
+  await assert.rejects(
+    deniedCreate.api.createRecord(deniedCreate.client, "jobhistory", "departments", {
+      empno: "E0001",
+      jobcode: "MGR",
+      effdate: "2026-06-01"
+    }),
+    /do not have create permission/
+  );
+});
+
 test("nested records are scoped to their parent and expose no excluded fields", async () => {
   const { api, calls, client } = createHarness({
     rows: {
@@ -1144,15 +1207,20 @@ test("nested records are scoped to their parent and expose no excluded fields", 
     effdate: "2024-01-01",
     deptcode: "ACT"
   });
-  const historyInsert = calls.find((call) => call.table === "jobhistory" && call.insertValues);
-  assert.deepEqual(plain(historyInsert.insertValues), {
-    empno: "00001",
-    jobcode: "MGR",
-    effdate: "2024-01-01",
-    deptcode: "ACT"
+  const historyRpc = calls.find((call) => call.rpc === "create_erp_job_history");
+  assert.deepEqual(plain(historyRpc.args), {
+    p_empno: "00001",
+    p_jobcode: "MGR",
+    p_effdate: "2024-01-01",
+    p_deptcode: "ACT",
+    p_change_type: null,
+    p_previous_jobcode: null,
+    p_previous_deptcode: null,
+    p_previous_salary: null,
+    p_new_salary: null,
+    p_reason: null
   });
-  assert.equal(Object.hasOwn(historyInsert.insertValues, "salary"), false);
-  assert.equal(historyInsert.insertValues.deptcode.length <= 4, true);
+  assert.equal(Object.hasOwn(historyRpc.args, "salary"), false);
 });
 
 test("organization switches between the verified department and job directories", async () => {

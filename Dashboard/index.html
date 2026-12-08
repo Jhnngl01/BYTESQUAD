@@ -558,6 +558,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 #module-table .detail-table th,#module-table .detail-table td,.record-modal-content .detail-table th,.record-modal-content .detail-table td{height:auto;padding:8px 10px}
 #module-table .detail-table th:last-child,#module-table .detail-table td:last-child{text-align:right}
 .record-modal-content .detail-table{width:100%;table-layout:auto}
+.nested-record-total{margin:0 0 12px;color:#dce6f8;font-size:12px}.nested-record-total strong{margin-right:6px;color:#91a0bb;font-size:10px;text-transform:uppercase}
 .nested-record-toolbar{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nested-record-toolbar input{min-width:170px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:5px;color:#dce6f8;background:rgba(255,255,255,.025);font:11px var(--sans)}
 .nested-record-toolbar .record-status-tabs{margin-left:auto}
@@ -1743,7 +1744,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         const pagination = pageCount > 1
           ? `<div class="nested-record-pagination"><button type="button" data-nested-page="-1"${list.page === 1 ? " disabled" : ""}>Previous</button><span>Page ${list.page} of ${pageCount}</span><button type="button" data-nested-page="1"${list.page === pageCount ? " disabled" : ""}>Next</button></div>`
           : "";
-        const listContent = `${list.notice ? `<p class="module-status">${escapeHtml(formatModuleNotice(list.notice))}</p>` : ""}<div class="nested-record-toolbar"><input type="search" value="${escapeHtml(list.search)}" data-nested-search aria-label="Search ${escapeHtml(list.label)}" placeholder="Search ${escapeHtml(list.label)}">${statusTabs}${addButton}</div><div class="data-table-wrap modal-body-scroll"><table class="detail-table"><thead><tr>${header}<th class="actions-column" scope="col">Actions</th></tr></thead><tbody>${body}${empty}</tbody></table></div>${pagination}`;
+        const transactionTotal = list.moduleKey === "salesdetail"
+          ? `<p class="nested-record-total"><strong>Transaction total:</strong> ${escapeHtml(new Intl.NumberFormat(undefined, { style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((result.transactionTotalCents ?? 0) / 100))}</p>`
+          : "";
+        const listContent = `${list.notice ? `<p class="module-status">${escapeHtml(formatModuleNotice(list.notice))}</p>` : ""}${transactionTotal}<div class="nested-record-toolbar"><input type="search" value="${escapeHtml(list.search)}" data-nested-search aria-label="Search ${escapeHtml(list.label)}" placeholder="Search ${escapeHtml(list.label)}">${statusTabs}${addButton}</div><div class="data-table-wrap modal-body-scroll"><table class="detail-table"><thead><tr>${header}<th class="actions-column" scope="col">Actions</th></tr></thead><tbody>${body}${empty}</tbody></table></div>${pagination}`;
         if (list.inline) {
           const host = getInlineNestedListHost(list);
           if (!host) return;

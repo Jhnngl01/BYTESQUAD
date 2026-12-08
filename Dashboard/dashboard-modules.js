@@ -307,7 +307,7 @@
     salesdetail: {
       permission: "salesdetail",
       table: "salesdetail",
-      select: "transno,prodcode,quantity,product(description)",
+      select: "transno,prodcode,quantity,unitprice,subtotal,product(description)",
       activeRelations: ["product"],
       search: ["prodcode"],
       sort: { product: ["prodcode"], quantity: ["quantity"] },
@@ -316,7 +316,9 @@
       columns: [
         { label: "Product", value: (row) => row.product?.description ?? row.prodcode, sortKey: "product" },
         { label: "Product code", value: (row) => row.prodcode },
-        { label: "Quantity", value: (row) => row.quantity, sortKey: "quantity" }
+        { label: "Quantity", value: (row) => row.quantity, sortKey: "quantity" },
+        { label: "Unit price", value: (row) => row.unitprice == null ? null : decimalFormat.format(Number(row.unitprice)) },
+        { label: "Subtotal", value: (row) => row.subtotal == null ? null : decimalFormat.format(Number(row.subtotal)) }
       ],
       actions: {
         table: "salesdetail",
@@ -647,6 +649,18 @@
       return true;
     }
 
+    if (moduleKey === "salesdetail") {
+      const result = throwIfError(await client.rpc("update_erp_sales_detail", {
+        p_transno: String(keys.transno ?? "").trim(),
+        p_prodcode: String(keys.prodcode ?? "").trim(),
+        p_quantity: updates.quantity
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The sales detail was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("update_erp_job", {
         p_jobcode: String(keys.jobcode ?? "").trim(),
@@ -791,6 +805,18 @@
       return true;
     }
 
+    if (moduleKey === "salesdetail") {
+      const result = throwIfError(await client.rpc("add_erp_sales_detail", {
+        p_transno: record.transno,
+        p_prodcode: record.prodcode,
+        p_quantity: record.quantity
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The sales detail was not created.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("create_erp_job", {
         p_jobcode: record.jobcode,
@@ -884,6 +910,17 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "salesdetail") {
+      const result = throwIfError(await client.rpc("delete_erp_sales_detail", {
+        p_transno: String(keys.transno ?? "").trim(),
+        p_prodcode: String(keys.prodcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The sales detail was not removed.");
+      }
+      return true;
+    }
+
     if (moduleKey === "people") {
       const result = throwIfError(await client.rpc("archive_erp_employee", {
         p_empno: String(keys.empno ?? "").trim()
@@ -1448,11 +1485,23 @@
     if (!await hasReadPermission(client, spec.permission, true)) {
       throw new Error(`You do not have read permission for the ${moduleKey} records.`);
     }
-    return loadPagedTable(client, spec, state, {
+    const result = await loadPagedTable(client, spec, state, {
       noFilters: true,
       parentField: spec.parentField,
       actions: spec.actions
     });
+    if (moduleKey === "salesdetail") {
+      const subtotalIndex = result.columns.findIndex((column) => column.label === "Subtotal");
+      const transactionTotalCents = subtotalIndex >= 0
+        ? result.rows.reduce((sum, row) => {
+            const raw = String(row[subtotalIndex] ?? "").replace(/,/g, "");
+            const cents = paymentAmountCents(raw);
+            return cents == null ? sum : sum + cents;
+          }, 0)
+        : 0;
+      return { ...result, transactionTotalCents };
+    }
+    return result;
   }
 
   const reportSources = [
@@ -1618,6 +1667,22 @@
       }
     });
     return { byTransaction, byCustomer, byProduct };
+  }
+
+  async function getApplicableProductPrice(client, productCode, salesDate) {
+    if (typeof productCode !== "string" || !productCode.trim()) {
+      throw new TypeError("A product code is required.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(salesDate))) {
+      throw new TypeError("A valid sales date is required.");
+    }
+    const result = throwIfError(await client.rpc("get_applicable_product_price", {
+      p_prodcode: productCode.trim(),
+      p_salesdate: salesDate
+    }));
+    const cents = paymentAmountCents(result.data);
+    if (cents == null) throw new TypeError("The applicable product price was invalid.");
+    return cents;
   }
 
   function currentDateString() {
@@ -2039,6 +2104,7 @@
 
   window.HopeDashboardModules = Object.freeze({
     currentPriceByProduct,
+    getApplicableProductPrice,
     descriptions: Object.freeze(descriptions),
     filters: Object.freeze(filters),
     getAccessibleModules,

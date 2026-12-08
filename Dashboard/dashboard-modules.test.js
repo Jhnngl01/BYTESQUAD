@@ -257,6 +257,12 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (name === "create_erp_sale") {
         return { data: { transno: "TR000001", salesdate: args.p_salesdate, custno: args.p_custno, empno: args.p_empno }, error: null };
       }
+      if (["get_applicable_product_price", "add_erp_sales_detail", "update_erp_sales_detail", "delete_erp_sales_detail"].includes(name)) {
+        return { data: name === "get_applicable_product_price" ? 120 : { transno: args.p_transno, prodcode: args.p_prodcode }, error: null };
+      }
+      if (["get_applicable_product_price", "add_erp_sales_detail", "update_erp_sales_detail", "delete_erp_sales_detail"].includes(name)) {
+        return { data: name === "get_applicable_product_price" ? 120 : { transno: args.p_transno, prodcode: args.p_prodcode }, error: null };
+      }
       if (["create_erp_employee", "update_erp_employee", "archive_erp_employee", "restore_erp_employee"].includes(name)) {
         if (name === "archive_erp_employee") {
           const employee = rows.employee?.find((row) => row.empno === args.p_empno);
@@ -1030,6 +1036,57 @@ test("sales creation generates a server transaction number and includes validate
   await assert.rejects(
     denied.api.createRecord(denied.client, "sales", "departments", {
       salesdate: "2026-12-08", custno: "C0001", empno: "E0001", salesdetails: [{ prodcode: "P00001", quantity: "1" }]
+    }),
+    /do not have create permission/
+  );
+});
+
+test("applicable product price is retrieved through the sales date RPC", async () => {
+  const harness = createHarness();
+  const cents = await harness.api.getApplicableProductPrice(harness.client, "P00001", "2025-08-10");
+  assert.equal(cents, 12000);
+  assert.deepEqual(plain(harness.calls.find((call) => call.rpc === "get_applicable_product_price").args), {
+    p_prodcode: "P00001",
+    p_salesdate: "2025-08-10"
+  });
+});
+
+test("sales detail CRUD preserves historical unit-price snapshots", async () => {
+  const permitted = createHarness();
+  await permitted.api.createRecord(permitted.client, "salesdetail", "departments", {
+    transno: "TR000001",
+    prodcode: "P00001",
+    quantity: "3"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "add_erp_sales_detail").args), {
+    p_transno: "TR000001",
+    p_prodcode: "P00001",
+    p_quantity: 3
+  });
+
+  await permitted.api.writeRecord(permitted.client, "salesdetail", "departments", {
+    transno: "TR000001",
+    prodcode: "P00001"
+  }, { quantity: "5" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_sales_detail").args), {
+    p_transno: "TR000001",
+    p_prodcode: "P00001",
+    p_quantity: 5
+  });
+
+  await permitted.api.markRecordInactive(permitted.client, "salesdetail", "departments", {
+    transno: "TR000001",
+    prodcode: "P00001"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "delete_erp_sales_detail").args), {
+    p_transno: "TR000001",
+    p_prodcode: "P00001"
+  });
+
+  const denied = createHarness({ permissions: { "salesdetail:create": false } });
+  await assert.rejects(
+    denied.api.createRecord(denied.client, "salesdetail", "departments", {
+      transno: "TR000001", prodcode: "P00001", quantity: "1"
     }),
     /do not have create permission/
   );

@@ -17,6 +17,8 @@ declare
   detail record;
   detail_product text;
   detail_quantity numeric;
+  detail_unitprice numeric;
+  detail_subtotal numeric;
   detail_count integer := 0;
 begin
   if caller_id is null then
@@ -99,10 +101,35 @@ begin
     end if;
     if detail_quantity is null or detail_quantity <= 0 or detail_quantity > 99999999.99 then
       raise exception using errcode = '22023', message = 'Quantity must be greater than zero.';
-    end;
+    end if;
+    if exists (
+      select 1 from public.salesdetail as detail
+      where detail.transno = transaction_no
+        and detail.prodcode = detail_product
+        and (detail.is_deleted is null or detail.is_deleted = false)
+    ) then
+      raise exception using errcode = '23505', message = 'A duplicate product exists in this sales transaction.';
+    end if;
 
-    insert into public.salesdetail (transno, prodcode, quantity, is_deleted)
-    values (transaction_no, detail_product, detail_quantity, false);
+    select price.unitprice
+    into detail_unitprice
+    from public.pricehist as price
+    where price.prodcode = detail_product
+      and price.effdate <= p_salesdate
+      and (price.is_deleted is null or price.is_deleted = false)
+    order by price.effdate desc
+    limit 1;
+    if detail_unitprice is null then
+      raise exception using errcode = 'P0002', message = 'No applicable product price exists for this sales date.';
+    end if;
+
+    detail_subtotal := round(detail_quantity * detail_unitprice, 2);
+    insert into public.salesdetail (
+      transno, prodcode, quantity, unitprice, subtotal, is_deleted, updated_at
+    ) values (
+      transaction_no, detail_product, detail_quantity, detail_unitprice,
+      detail_subtotal, false, now()
+    );
   end loop;
 
   return jsonb_build_object('transno', transaction_no, 'salesdate', p_salesdate, 'custno', btrim(p_custno), 'empno', btrim(p_empno));

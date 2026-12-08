@@ -1087,7 +1087,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       const salesDetails = action.moduleKey === "sales" && action.mode === "create"
         ? `<fieldset class="hr-form-section"><legend>Sale line item</legend><div class="hr-form-grid"><label class="record-edit-field"><span class="record-edit-label">Product code<span class="record-field-required" aria-hidden="true">*</span></span><input type="text" name="salesdetail-prodcode" data-salesdetail-field="prodcode" maxlength="6" required></label><label class="record-edit-field"><span class="record-edit-label">Quantity<span class="record-field-required" aria-hidden="true">*</span></span><input type="number" name="salesdetail-quantity" data-salesdetail-field="quantity" min="0.01" max="99999999.99" step="0.01" required></label></div></fieldset>`
         : "";
-      return `<form class="record-edit-form" id="record-edit-form">${action.fields.map(renderField).join("")}${salesDetails}</form>`;
+      const paymentDetails = action.moduleKey === "payments" && action.mode === "create"
+        ? `<fieldset class="hr-form-section"><legend>Payment information</legend><div class="hr-form-grid"><label class="record-edit-field"><span class="record-edit-label">Payment method<span class="record-field-required" aria-hidden="true">*</span></span><select name="payment-method" data-payment-field="method" required><option value="">Select method</option><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="Card">Card</option><option value="Check">Check</option></select></label><label class="record-edit-field"><span class="record-edit-label">Reference number</span><input type="text" name="payment-reference" data-payment-field="reference" maxlength="100"></label><label class="record-edit-field"><span class="record-edit-label">Remarks</span><input type="text" name="payment-remarks" data-payment-field="remarks" maxlength="500"></label></div></fieldset>`
+        : "";
+      return `<form class="record-edit-form" id="record-edit-form">${action.fields.map(renderField).join("")}${salesDetails}${paymentDetails}</form>`;
     };
     const referenceLookupTimers = new WeakMap();
     const getReferenceOptions = (input) => document.getElementById(input.getAttribute("aria-controls"));
@@ -1968,6 +1971,11 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         const prodcode = form.querySelector("[data-salesdetail-field=prodcode]")?.value.trim() ?? "";
         const quantity = form.querySelector("[data-salesdetail-field=quantity]")?.value ?? "";
         values.salesdetails = prodcode && quantity ? [{ prodcode, quantity }] : [];
+      }
+      if (action.moduleKey === "payments") {
+        values.payment_method = form.querySelector("[data-payment-field=method]")?.value.trim() ?? "";
+        values.payment_reference = form.querySelector("[data-payment-field=reference]")?.value.trim() ?? null;
+        values.payment_remarks = form.querySelector("[data-payment-field=remarks]")?.value.trim() ?? null;
       }
       const submit = recordModalFooter.querySelector("[data-modal-action='save']");
       recordActionPending = true;

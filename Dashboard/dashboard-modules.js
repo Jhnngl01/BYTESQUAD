@@ -220,9 +220,9 @@
         permission: "payments",
         keys: ["orno"],
         createFields: [
-          { key: "orno", label: "Receipt #", type: "text", maxLength: 8, nullable: false },
-          { key: "paydate", label: "Payment date", type: "date" },
-          { key: "amount", label: "Amount", type: "number", min: -99999999.99, max: 99999999.99, step: 0.01, scale: 2 },
+          { key: "orno", label: "Receipt #", type: "text", maxLength: 8, nullable: true, readOnly: true },
+          { key: "paydate", label: "Payment date", type: "date", nullable: false },
+          { key: "amount", label: "Amount", type: "number", min: 0.01, max: 99999999.99, step: 0.01, scale: 2, nullable: false },
           { key: "transno", label: "Transaction #", type: "text", maxLength: 8 }
         ],
         fields: [
@@ -748,13 +748,14 @@
     const fieldMap = new Map(config.createFields.map((field) => [field.key, field]));
     for (const key of Object.keys(values)) {
       if (moduleKey === "sales" && key === "salesdetails") continue;
+      if (moduleKey === "payments" && ["payment_method", "payment_reference", "payment_remarks"].includes(key)) continue;
       if (!fieldMap.has(key)) throw new TypeError(`The field ${key} cannot be created.`);
     }
     const record = Object.fromEntries(config.createFields.map((field) => [
       field.key,
       validateFieldValue(field, values[field.key])
     ]));
-    if (moduleKey !== "sales" && config.keys.some((key) => record[key] == null || record[key] === "")) {
+    if (!["sales", "payments"].includes(moduleKey) && config.keys.some((key) => record[key] == null || record[key] === "")) {
       throw new TypeError("All required record keys must be provided.");
     }
 
@@ -768,6 +769,21 @@
       }));
       if (!result.data || typeof result.data !== "object") {
         throw new Error("The sales transaction was not created.");
+      }
+      return true;
+    }
+
+    if (moduleKey === "payments") {
+      const result = throwIfError(await client.rpc("record_erp_payment", {
+        p_transno: record.transno,
+        p_paydate: record.paydate,
+        p_amount: record.amount,
+        p_method: values.payment_method || "Cash",
+        p_reference: values.payment_reference ?? null,
+        p_remarks: values.payment_remarks ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The payment was not recorded.");
       }
       return true;
     }

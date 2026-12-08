@@ -257,6 +257,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (name === "create_erp_sale") {
         return { data: { transno: "TR000001", salesdate: args.p_salesdate, custno: args.p_custno, empno: args.p_empno }, error: null };
       }
+      if (name === "record_erp_payment") {
+        return { data: { orno: "OR000001", transno: args.p_transno, amount: args.p_amount, outstanding_balance: 0 }, error: null };
+      }
       if (["get_applicable_product_price", "add_erp_sales_detail", "update_erp_sales_detail", "delete_erp_sales_detail"].includes(name)) {
         return { data: name === "get_applicable_product_price" ? 120 : { transno: args.p_transno, prodcode: args.p_prodcode }, error: null };
       }
@@ -1087,6 +1090,32 @@ test("sales detail CRUD preserves historical unit-price snapshots", async () => 
   await assert.rejects(
     denied.api.createRecord(denied.client, "salesdetail", "departments", {
       transno: "TR000001", prodcode: "P00001", quantity: "1"
+    }),
+    /do not have create permission/
+  );
+});
+
+test("payment recording routes through the secure balance-aware RPC", async () => {
+  const permitted = createHarness();
+  await permitted.api.createRecord(permitted.client, "payments", "departments", {
+    orno: "",
+    paydate: "2026-12-08",
+    amount: "125.50",
+    transno: "TR000001"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "record_erp_payment").args), {
+    p_transno: "TR000001",
+    p_paydate: "2026-12-08",
+    p_amount: 125.5,
+    p_method: "Cash",
+    p_reference: null,
+    p_remarks: null
+  });
+
+  const denied = createHarness({ permissions: { "payments:create": false } });
+  await assert.rejects(
+    denied.api.createRecord(denied.client, "payments", "departments", {
+      paydate: "2026-12-08", amount: "125.50", transno: "TR000001"
     }),
     /do not have create permission/
   );

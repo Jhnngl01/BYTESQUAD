@@ -237,6 +237,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_product", "update_erp_product", "soft_delete_erp_product", "restore_erp_product"].includes(name)) {
         return { data: { prodcode: args.p_prodcode }, error: null };
       }
+      if (["create_erp_department", "update_erp_department", "soft_delete_erp_department", "restore_erp_department"].includes(name)) {
+        return { data: { deptcode: args.p_deptcode }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -1107,6 +1110,47 @@ test("organization switches between the verified department and job directories"
   await assert.rejects(
     api.writeRecord(client, "organization", "jobs", { jobcode: "MGR" }, { jobcode: "NEW" }),
     /cannot be edited/
+  );
+});
+
+test("department CRUD routes through trusted permission RPCs", async () => {
+  const permitted = createHarness({
+    rows: { department: [{ deptcode: "ACT", deptname: "Accounting", is_deleted: false }] }
+  });
+
+  await permitted.api.createRecord(permitted.client, "organization", "departments", {
+    deptcode: "OPS",
+    deptname: "Operations"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_department").args), {
+    p_deptcode: "OPS",
+    p_deptname: "Operations"
+  });
+
+  await permitted.api.writeRecord(permitted.client, "organization", "departments", { deptcode: "ACT" }, {
+    deptname: "Corporate Accounting"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_department").args), {
+    p_deptcode: "ACT",
+    p_deptname: "Corporate Accounting"
+  });
+
+  await permitted.api.markRecordInactive(permitted.client, "organization", "departments", { deptcode: "ACT" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "soft_delete_erp_department").args), {
+    p_deptcode: "ACT"
+  });
+
+  await permitted.api.restoreRecord(permitted.client, "organization", "departments", { deptcode: "ACT" });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "restore_erp_department").args), {
+    p_deptcode: "ACT"
+  });
+
+  const deniedCreate = createHarness({ permissions: { "departments:create": false } });
+  await assert.rejects(
+    deniedCreate.api.createRecord(deniedCreate.client, "organization", "departments", {
+      deptcode: "HR", deptname: "Human Resources"
+    }),
+    /do not have create permission/
   );
 });
 

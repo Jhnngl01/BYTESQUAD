@@ -602,6 +602,17 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "organization" && organizationType === "departments") {
+      const result = throwIfError(await client.rpc("update_erp_department", {
+        p_deptcode: String(keys.deptcode ?? "").trim(),
+        p_deptname: updates.deptname
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The department was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "products") {
       const result = throwIfError(await client.rpc("update_erp_product", {
         p_prodcode: String(keys.prodcode ?? "").trim(),
@@ -676,6 +687,17 @@
       throw new TypeError("All required record keys must be provided.");
     }
 
+    if (moduleKey === "organization" && organizationType === "departments") {
+      const result = throwIfError(await client.rpc("create_erp_department", {
+        p_deptcode: record.deptcode,
+        p_deptname: record.deptname
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The department was not created.");
+      }
+      return true;
+    }
+
     if (moduleKey === "products") {
       const result = throwIfError(await client.rpc("create_erp_product", {
         p_prodcode: record.prodcode,
@@ -739,6 +761,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "organization" && organizationType === "departments") {
+      const result = throwIfError(await client.rpc("soft_delete_erp_department", {
+        p_deptcode: String(keys.deptcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The department was not removed.");
+      }
+      return true;
+    }
+
     if (moduleKey === "products") {
       const result = throwIfError(await client.rpc("soft_delete_erp_product", {
         p_prodcode: String(keys.prodcode ?? "").trim()
@@ -799,6 +831,16 @@
     if (!keys || config.keys.some((key) => keys[key] == null || keys[key] === "")) {
       throw new TypeError("The record key is incomplete.");
     }
+    if (moduleKey === "organization" && organizationType === "departments") {
+      const result = throwIfError(await client.rpc("restore_erp_department", {
+        p_deptcode: String(keys.deptcode ?? "").trim()
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The department was not restored.");
+      }
+      return true;
+    }
+
     if (moduleKey === "products") {
       const result = throwIfError(await client.rpc("restore_erp_product", {
         p_prodcode: String(keys.prodcode ?? "").trim()

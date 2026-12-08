@@ -799,7 +799,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       sales: { title: "Sales", emptyMessage: "No sales transactions are available." },
       payments: { title: "Payments", emptyMessage: "No payment records are available." },
       pricing: { title: "Price history", emptyMessage: "No price history records are available." },
-      organization: { title: "Organization", emptyMessage: "No organizational records are available." },
+      organization: { title: "Department Management", emptyMessage: "No organizational records are available." },
       reports: { title: "Reports", emptyMessage: "No read-permitted data sources are available." },
       users: { title: "User Management", emptyMessage: "No user accounts are available." }
     };
@@ -853,7 +853,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       people: [
         { view: "people", label: "Employees" },
         { view: "organization", organizationType: "jobs", label: "Jobs" },
-        { view: "organization", organizationType: "departments", label: "Departments" }
+        { view: "organization", organizationType: "departments", label: "Department Management" }
       ],
       sales: [
         { view: "sales", label: "Sales" },
@@ -2121,7 +2121,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       users: { key: "name", ascending: true }
     };
     const activeSectionTitle = () => activeView === "organization"
-      ? organizationType === "jobs" ? "Jobs" : "Departments"
+      ? organizationType === "jobs" ? "Jobs" : "Department Management"
       : activeView === "people" ? "Employees"
         : datasets[activeView].title;
     const moduleToolbarTitle = () => ({

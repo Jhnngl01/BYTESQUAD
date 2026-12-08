@@ -1233,8 +1233,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         : mode === "delete"
         ? isJobHistory ? "Delete job history record?" : isCustomer ? "Delete Customer?" : "Mark record inactive?"
         : mode === "restore" ? isCustomer ? "Restore Customer?" : "Restore inactive record?"
-          : mode === "create" ? isCustomer ? "Add Customer" : `Add ${action.entityLabel}`
-            : mode === "edit" ? isCustomer ? "Edit Customer" : `Edit ${action.entityLabel}` : action.title;
+          : mode === "create" ? isCustomer ? "Add Customer" : action.moduleKey === "people" ? "Register Employee" : `Add ${action.entityLabel}`
+            : mode === "edit" ? isCustomer ? "Edit Customer" : action.moduleKey === "people" ? "Edit Employee" : `Edit ${action.entityLabel}` : action.title;
       recordModalSubtitle.textContent = mode === "permanent-delete"
         ? "This permanently removes the entry and it cannot be restored."
         : mode === "delete"
@@ -1289,8 +1289,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           : action;
         recordModalContent.innerHTML = renderActionForm(formAction);
         const buttonLabel = mode === "create"
-          ? action.moduleKey === "customers" ? "Save Customer" : "Create record"
-          : action.moduleKey === "customers" ? "Save Changes" : "Save changes";
+          ? action.moduleKey === "customers" ? "Save Customer"
+            : action.moduleKey === "people" ? "Register Employee" : "Create record"
+          : action.moduleKey === "customers" ? "Save Changes"
+            : action.moduleKey === "people" ? "Save Employee" : "Save changes";
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-primary" type="submit" form="record-edit-form" data-modal-action="save">${buttonLabel}</button>`;
       } else if (mode === "restore") {
         recordModalContent.innerHTML = isCustomer
@@ -1935,8 +1937,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         closeRecordAction();
         showToast(isCreate
           ? action.moduleKey === "customers" ? "Customer added successfully."
+            : action.moduleKey === "people" ? "Employee registered successfully."
             : action.moduleKey === "pricing" ? "Price history entry added successfully." : "Record created."
           : action.moduleKey === "customers" ? "Customer updated successfully."
+            : action.moduleKey === "people" ? "Employee updated successfully."
             : action.moduleKey === "pricing" ? "Price history entry updated successfully." : "Record updated.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {

@@ -602,6 +602,25 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "people") {
+      const hireDate = updates.hiredate ?? null;
+      const separationDate = updates.sepdate ?? null;
+      if (hireDate && separationDate && separationDate < hireDate) {
+        throw new TypeError("Separation date cannot be earlier than hire date.");
+      }
+      const result = throwIfError(await client.rpc("update_erp_employee", {
+        p_empno: String(keys.empno ?? "").trim(),
+        p_firstname: updates.firstname,
+        p_lastname: updates.lastname,
+        p_hiredate: hireDate,
+        p_sepdate: separationDate
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The employee was not updated.");
+      }
+      return true;
+    }
+
     if (moduleKey === "organization" && organizationType === "jobs") {
       const result = throwIfError(await client.rpc("update_erp_job", {
         p_jobcode: String(keys.jobcode ?? "").trim(),
@@ -696,6 +715,20 @@
     ]));
     if (config.keys.some((key) => record[key] == null || record[key] === "")) {
       throw new TypeError("All required record keys must be provided.");
+    }
+
+    if (moduleKey === "people") {
+      const result = throwIfError(await client.rpc("create_erp_employee", {
+        p_empno: record.empno,
+        p_firstname: record.firstname,
+        p_lastname: record.lastname,
+        p_hiredate: record.hiredate ?? null,
+        p_sepdate: record.sepdate ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The employee was not registered.");
+      }
+      return true;
     }
 
     if (moduleKey === "organization" && organizationType === "jobs") {

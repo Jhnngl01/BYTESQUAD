@@ -251,6 +251,9 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_job", "update_erp_job", "soft_delete_erp_job", "restore_erp_job"].includes(name)) {
         return { data: { jobcode: args.p_jobcode }, error: null };
       }
+      if (["create_erp_employee", "update_erp_employee"].includes(name)) {
+        return { data: { empno: args.p_empno }, error: null };
+      }
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -1166,6 +1169,58 @@ test("organization switches between the verified department and job directories"
   await assert.rejects(
     api.writeRecord(client, "organization", "jobs", { jobcode: "MGR" }, { jobcode: "NEW" }),
     /cannot be edited/
+  );
+});
+
+test("employee registration and update route through trusted permission RPCs", async () => {
+  const permitted = createHarness();
+  await permitted.api.createRecord(permitted.client, "people", "departments", {
+    empno: "E0001",
+    firstname: "Ada",
+    lastname: "Lovelace",
+    hiredate: "2020-01-02",
+    sepdate: ""
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "create_erp_employee").args), {
+    p_empno: "E0001",
+    p_firstname: "Ada",
+    p_lastname: "Lovelace",
+    p_hiredate: "2020-01-02",
+    p_sepdate: null
+  });
+
+  await permitted.api.writeRecord(permitted.client, "people", "departments", { empno: "E0001" }, {
+    firstname: "Augusta Ada",
+    lastname: "Lovelace",
+    hiredate: "2020-01-02",
+    sepdate: "2025-12-31"
+  });
+  assert.deepEqual(plain(permitted.calls.find((call) => call.rpc === "update_erp_employee").args), {
+    p_empno: "E0001",
+    p_firstname: "Augusta Ada",
+    p_lastname: "Lovelace",
+    p_hiredate: "2020-01-02",
+    p_sepdate: "2025-12-31"
+  });
+
+  const deniedCreate = createHarness({ permissions: { "employees:create": false } });
+  await assert.rejects(
+    deniedCreate.api.createRecord(deniedCreate.client, "people", "departments", {
+      empno: "E0002", firstname: "Grace", lastname: "Hopper", hiredate: "1980-01-01", sepdate: ""
+    }),
+    /do not have create permission/
+  );
+  const deniedUpdate = createHarness({ permissions: { "employees:update": false } });
+  await assert.rejects(
+    deniedUpdate.api.writeRecord(deniedUpdate.client, "people", "departments", { empno: "E0001" }, { firstname: "Denied" }),
+    /do not have update permission/
+  );
+
+  await assert.rejects(
+    permitted.api.writeRecord(permitted.client, "people", "departments", { empno: "E0001" }, {
+      firstname: "Ada", lastname: "Lovelace", hiredate: "2025-01-01", sepdate: "2020-01-01"
+    }),
+    /Separation date cannot be earlier/
   );
 });
 

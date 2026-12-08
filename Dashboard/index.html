@@ -316,6 +316,11 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .employee-history-item:not(.is-current) .employee-history-status{border-color:rgba(201,218,250,.1);color:#94a2ba;background:rgba(255,255,255,.025)}
 .employee-history-meta{margin:5px 0 0;color:#9aa9c1;font-size:10px}
 .employee-history-date{margin:7px 0 0;color:#7585a0;font:9px var(--mono)}
+.employee-history-change-grid{margin:10px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.employee-history-change-grid div{padding:8px;border:1px solid rgba(201,218,250,.08);border-radius:6px;background:rgba(255,255,255,.018)}
+.employee-history-change-grid dt{color:#8292ad;font:8px var(--mono);text-transform:uppercase}
+.employee-history-change-grid dd{margin:4px 0 0;color:#dce6f8;font-size:11px}
+@media(max-width:560px){.employee-history-change-grid{grid-template-columns:1fr}}
 .employee-history-empty{padding:14px;border:1px dashed rgba(201,218,250,.15);border-radius:8px;color:#91a0bb;font-size:11px;line-height:1.55}
 .employee-summary{min-height:70px;margin:0 0 14px;padding:12px 16px;display:flex;align-items:center;gap:14px;border:1px solid rgba(126,171,255,.16);border-radius:8px;background:linear-gradient(100deg,rgba(59,130,246,.09),rgba(255,255,255,.015) 60%)}
 .employee-summary[hidden]{display:none}
@@ -901,7 +906,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       const contextualActions = activeView === "organization" && organizationType === "departments"
         ? `<button class="row-action" type="button" data-department-history="${rowIndex}">History</button>`
         : "";
-      const viewAction = `<button class="row-action" type="button" data-record-action="view" data-action-index="${rowIndex}">View</button>`;
+      const viewAction = `<button class="row-action" type="button" data-record-action="view" data-action-index="${rowIndex}">${activeView === "people" ? "View profile" : "View"}</button>`;
       const restoreAction = inactive && permissions.canRestore
         ? `<button class="row-action" type="button" data-record-action="restore" data-action-index="${rowIndex}">Restore</button>`
         : "";
@@ -951,17 +956,44 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         ["Hire date", value("Hire date")],
         ["Separation date", value("Separation date")]
       ];
+      const today = new Date();
+      const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const effectiveHistory = history.filter((assignment) => !assignment?.effectiveDate || assignment.effectiveDate <= todayText);
+      const latestEffective = effectiveHistory[0] ?? null;
+      const employmentFields = [
+        ["Current position", latestEffective?.position || "No current position recorded"],
+        ["Current department", latestEffective?.department || "No current department recorded"],
+        ["Employment status", separated ? "Separated" : latestEffective ? "Active" : "Not recorded"],
+        ["Hire date", value("Hire date")],
+        ["Separation date", value("Separation date")]
+      ];
       const historyContent = !historyDetail
         ? `<p class="employee-history-empty" role="status">Job history is unavailable with your current permissions.</p>`
         : history.length
-          ? `<ol class="employee-history-timeline" aria-label="Employment timeline">${history.map((assignment, index) => {
-            const isCurrent = !separated && index === 0;
+          ? `<ol class="employee-history-timeline" aria-label="Employment timeline">${history.map((assignment) => {
             const effectiveDate = assignment?.effectiveDate;
             const dateValue = cellValue(effectiveDate);
+            const future = Boolean(effectiveDate && effectiveDate > todayText);
+            const isCurrent = !future && !separated && assignment === latestEffective;
+            const changeType = assignment?.changeType || "Employment change";
+            const previousPosition = assignment?.previousJobCode ? assignment.previousJobCode : null;
+            const previousDepartment = assignment?.previousDepartmentCode ? assignment.previousDepartmentCode : null;
+            const salaryFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const previousSalary = assignment?.previousSalary == null ? null : salaryFormat.format(Number(assignment.previousSalary));
+            const newSalary = assignment?.newSalary == null ? null : salaryFormat.format(Number(assignment.newSalary));
+            const details = [
+              previousPosition ? `<div><dt>Previous position</dt><dd>${escapeHtml(previousPosition)}</dd></div>` : "",
+              assignment?.position ? `<div><dt>New position</dt><dd>${escapeHtml(assignment.position)}</dd></div>` : "",
+              previousDepartment ? `<div><dt>Previous department</dt><dd>${escapeHtml(previousDepartment)}</dd></div>` : "",
+              assignment?.department ? `<div><dt>New department</dt><dd>${escapeHtml(assignment.department)}</dd></div>` : "",
+              previousSalary !== null ? `<div><dt>Previous salary</dt><dd>${escapeHtml(previousSalary)}</dd></div>` : "",
+              newSalary !== null ? `<div><dt>New salary</dt><dd>${escapeHtml(newSalary)}</dd></div>` : ""
+            ].join("");
             return `<li class="employee-history-item${isCurrent ? " is-current" : ""}">
-              <div class="employee-history-topline"><h4>${escapeHtml(cellValue(assignment?.position))}</h4><span class="employee-history-status">${isCurrent ? "Current position" : separated && index === 0 ? "Most recent" : "Previous position"}</span></div>
-              <p class="employee-history-meta">${escapeHtml(cellValue(assignment?.department))}</p>
-              <p class="employee-history-date"><time${effectiveDate && dateValue !== "—" ? ` datetime="${escapeHtml(effectiveDate)}"` : ""}>${escapeHtml(dateValue)}</time></p>
+              <div class="employee-history-topline"><h4>${escapeHtml(changeType)}</h4><span class="employee-history-status">${future ? "Future" : isCurrent ? "Current" : separated && assignment === effectiveHistory[0] ? "Most recent" : "Previous"}</span></div>
+              <p class="employee-history-date"><time${effectiveDate && dateValue !== "—" ? ` datetime="${escapeHtml(effectiveDate)}"` : ""}>Effective ${escapeHtml(dateValue)}</time></p>
+              ${details ? `<dl class="employee-history-change-grid">${details}</dl>` : ""}
+              ${assignment?.reason ? `<p class="employee-history-meta">${escapeHtml(assignment.reason)}</p>` : ""}
             </li>`;
           }).join("")}</ol>`
           : `<p class="employee-history-empty" role="status">No job history records are available for this employee.</p>`;
@@ -969,8 +1001,12 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         <h3 id="employee-information-heading">Employee information</h3>
         <dl class="employee-info-grid">${fields.map(([label, fieldValue]) => `<div class="employee-info-item"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(cellValue(fieldValue))}</dd></div>`).join("")}</dl>
       </section>
+      <section class="employee-detail-section" aria-labelledby="employment-information-heading">
+        <h3 id="employment-information-heading">Current employment</h3>
+        <dl class="employee-info-grid">${employmentFields.map(([label, fieldValue]) => `<div class="employee-info-item"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(cellValue(fieldValue))}</dd></div>`).join("")}</dl>
+      </section>
       <section class="employee-detail-section" aria-labelledby="employee-history-heading">
-        <h3 id="employee-history-heading">Employment history</h3>
+        <h3 id="employee-history-heading">Employment history timeline</h3>
         ${historyContent}
       </section>`;
     };

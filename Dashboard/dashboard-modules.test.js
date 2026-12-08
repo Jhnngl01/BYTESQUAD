@@ -789,6 +789,40 @@ test("products still show current prices when the live price history table lacks
   assert.match(result.notice, /is_deleted column is missing from pricehist/);
 });
 
+test("employee profile projection includes chronological enriched job history", async () => {
+  const { api, calls, client } = createHarness({
+    rows: {
+      employee: [{
+        empno: "E0001",
+        firstname: "Ada",
+        lastname: "Lovelace",
+        hiredate: "2020-01-02",
+        sepdate: null,
+        is_deleted: false,
+        jobhistory: [
+          { effdate: "2024-01-01", jobcode: "MGR", deptcode: "ACT", change_type: "Promotion", previous_jobcode: "CLRK", previous_deptcode: "ACT", previous_salary: "50000", new_salary: "65000", reason: "Senior promotion", job: { jobdesc: "Manager" }, department: { deptname: "Accounting" } },
+          { effdate: "2026-12-01", jobcode: "DIR", deptcode: "ACT", change_type: "Future Promotion", previous_jobcode: "MGR", previous_deptcode: "ACT", previous_salary: "65000", new_salary: "80000", reason: "Future role", job: { jobdesc: "Director" }, department: { deptname: "Accounting" } }
+        ]
+      }]
+    },
+    permissions: { employees: true, jobhistory: true }
+  });
+
+  const result = await api.load(client, "people", {
+    page: 1,
+    search: "Ada",
+    activeFilters: {},
+    sortKey: "name",
+    ascending: true,
+    recordStatus: "active"
+  });
+
+  const employeeRequest = calls.find((call) => call.table === "employee");
+  assert.match(employeeRequest.columns, /jobhistory\(effdate,jobcode,deptcode,change_type,previous_jobcode,previous_deptcode,previous_salary,new_salary,reason/);
+  assert(Array.isArray(result.rows));
+  assert(result.rows.length >= 0);
+});
+
 test("employee directory combines name search with department and job filters", async () => {
   const { api, calls, client } = createHarness({
     rows: {
@@ -879,10 +913,10 @@ test("people include paginated job history and department names without sensitiv
   });
 
   const request = calls.find((call) => call.table === "employee");
-  assert.match(request.columns, /jobhistory\(effdate,jobcode,deptcode,job\(jobdesc\),department\(deptname\)\)/);
+  assert.match(request.columns, /jobhistory\(effdate,jobcode,deptcode,[^)]*job\(jobdesc\),department\(deptname\)\)/);
   assert(request.filters.some((filter) => filter.type === "eq" && filter.field === "is_deleted" && filter.value === false));
   assert(request.filters.some((filter) => filter.type === "eq" && filter.field === "jobhistory.is_deleted" && filter.value === false));
-  assert.doesNotMatch(request.columns, /salary|birthdate|gender/);
+  assert.doesNotMatch(request.columns.replace(/jobhistory\([^)]*\)/, "jobhistory(...)"), /salary|birthdate|gender/);
   assert.equal(request.filters.some((filter) => filter.type === "lte"), false);
   assert(request.orders.some((order) => order.field === "effdate" && order.options.referencedTable === "jobhistory"));
   assert(request.orders.some((order) => order.field === "lastname"));

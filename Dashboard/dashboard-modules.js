@@ -1283,7 +1283,7 @@
     const includeJobHistory = await hasReadPermission(client, "jobhistory");
     const offset = (state.page - 1) * pageSize;
     const selectBase = includeJobHistory
-      ? `${spec.select},jobhistory(effdate,jobcode,deptcode,job(jobdesc),department(deptname))`
+      ? `${spec.select},jobhistory(effdate,jobcode,deptcode,change_type,previous_jobcode,previous_deptcode,previous_salary,new_salary,reason,job(jobdesc),department(deptname))`
       : spec.select;
     const targets = [spec.table, ...(includeJobHistory ? ["jobhistory"] : [])];
     const employeeResult = throwIfError(await queryWithActiveFilters(targets, (unavailable) => {
@@ -1344,7 +1344,13 @@
               departmentCode: assignment.deptcode,
               position: assignment.job?.jobdesc ?? assignment.jobcode,
               department: assignment.department?.deptname ?? assignment.deptcode,
-              effectiveDate: assignment.effdate
+              effectiveDate: assignment.effdate,
+              changeType: assignment.change_type,
+              previousJobCode: assignment.previous_jobcode,
+              previousDepartmentCode: assignment.previous_deptcode,
+              previousSalary: assignment.previous_salary,
+              newSalary: assignment.new_salary,
+              reason: assignment.reason
             })).sort((left, right) => {
               if (!left.effectiveDate) return right.effectiveDate ? 1 : 0;
               if (!right.effectiveDate) return -1;

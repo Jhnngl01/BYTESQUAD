@@ -219,6 +219,8 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
   const client = {
     rpc: async (name, args) => {
       calls.push({ rpc: name, args });
+      if (name === "create_erp_customer") return { data: { custno: args.p_custno }, error: null };
+      if (name === "update_erp_customer") return { data: { custno: args.p_custno }, error: null };
       return { data: permissions[`${args.p_module_key}:${args.p_action}`] ?? permissions[args.p_module_key] ?? true, error: null };
     },
     from: (table) => new MockQuery(table, rows, calls, missingSoftDeleteTables)
@@ -278,12 +280,14 @@ test("record edits update only allowlisted fields and reject invalid values", as
     payterm: "30D"
   });
 
-  const update = calls.find((call) => call.table === "customer" && call.updateValues);
-  assert.deepEqual(plain(update.updateValues), { custname: "New name", payterm: "30D" });
-  assert(update.filters.some((filter) => filter.type === "eq" && filter.field === "custno" && filter.value === "C0001"));
-  assert(update.filters.some(
-    (filter) => filter.type === "or" && filter.expression === "is_deleted.is.null,is_deleted.eq.false"
-  ));
+  const rpcUpdate = calls.find((call) => call.rpc === "update_erp_customer");
+  assert.deepEqual(plain(rpcUpdate.args), {
+    p_custno: "C0001",
+    p_custname: "New name",
+    p_address: null,
+    p_payterm: "30D"
+  });
+  assert.equal(calls.some((call) => call.table === "customer" && call.updateValues), false);
   await assert.rejects(
     api.writeRecord(client, "customers", "departments", { custno: "C0001" }, { custno: "C0002" }),
     /cannot be edited/
@@ -308,14 +312,14 @@ test("record creation is permission-gated and limited to verified fields", async
     address: "Main Street",
     payterm: "COD"
   });
-  const insert = permitted.calls.find((call) => call.table === "customer" && call.insertValues);
-  assert.deepEqual(plain(insert.insertValues), {
-    custno: "C0001",
-    custname: "New customer",
-    address: "Main Street",
-    payterm: "COD"
+  const createRpc = permitted.calls.find((call) => call.rpc === "create_erp_customer");
+  assert.deepEqual(plain(createRpc.args), {
+    p_custno: "C0001",
+    p_custname: "New customer",
+    p_address: "Main Street",
+    p_payterm: "COD"
   });
-  assert.equal(permitted.calls.some((call) => call.rpc && call.args.p_action === "create"), true);
+  assert.equal(permitted.calls.some((call) => call.table === "customer" && call.insertValues), false);
 
   await assert.rejects(
     permitted.api.createRecord(permitted.client, "customers", "departments", {

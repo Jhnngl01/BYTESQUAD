@@ -1009,7 +1009,13 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         const referenceAttributes = reference
           ? ` role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="${referenceOptionsId}" data-reference-module="${reference.module}" data-reference-id-field="${reference.idField}" data-reference-label="${reference.label}" data-reference-detail-labels="${reference.detailLabels.join("|")}" data-reference-match-labels="${reference.matchLabels.join("|")}" data-reference-sort-key="${reference.sortKey}"${reference.organizationType ? ` data-reference-organization-type="${reference.organizationType}"` : ""}`
           : "";
-        const input = `<input type="${escapeHtml(field.type)}" name="${escapeHtml(field.key)}"${actionFieldAttribute}${referenceAttributes} value="${escapeHtml(value)}" ${constraints}>`;
+        const placeholders = action.moduleKey === "customers" ? {
+          custno: "Example: C0001",
+          custname: "Customer name",
+          address: "Customer address"
+        } : {};
+        const placeholder = placeholders[field.key] ? ` placeholder="${escapeHtml(placeholders[field.key])}"` : "";
+        const input = `<input type="${escapeHtml(field.type)}" name="${escapeHtml(field.key)}"${actionFieldAttribute}${referenceAttributes} value="${escapeHtml(value)}"${placeholder} ${constraints}>`;
         const referenceOptions = reference
           ? `<div class="record-reference-options" id="${referenceOptionsId}" data-reference-options role="listbox" aria-label="${reference.label} matches" hidden></div>`
           : "";
@@ -1220,14 +1226,15 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       employeeClose.setAttribute("aria-label", "Close dialog");
       action.mode = mode;
       const entity = escapeHtml(action.title);
+      const isCustomer = action.moduleKey === "customers";
       const isJobHistory = action.moduleKey === "jobhistory";
       recordModalTitle.textContent = mode === "permanent-delete"
         ? "Permanently delete job history record?"
         : mode === "delete"
         ? isJobHistory ? "Delete job history record?" : "Mark record inactive?"
         : mode === "restore" ? "Restore inactive record?"
-          : mode === "create" ? `Add ${action.entityLabel}`
-            : mode === "edit" ? `Edit ${action.entityLabel}` : action.title;
+          : mode === "create" ? isCustomer ? "Add Customer" : `Add ${action.entityLabel}`
+            : mode === "edit" ? isCustomer ? "Edit Customer" : `Edit ${action.entityLabel}` : action.title;
       recordModalSubtitle.textContent = mode === "permanent-delete"
         ? "This permanently removes the entry and it cannot be restored."
         : mode === "delete"
@@ -1277,7 +1284,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           ? { ...action, fields: action.createFields.map((field) => ({ ...field, value: field.value ?? "" })) }
           : action;
         recordModalContent.innerHTML = renderActionForm(formAction);
-        const buttonLabel = mode === "create" ? "Create record" : "Save changes";
+        const buttonLabel = mode === "create"
+          ? action.moduleKey === "customers" ? "Save Customer" : "Create record"
+          : action.moduleKey === "customers" ? "Save Changes" : "Save changes";
         recordModalFooter.innerHTML = `<button type="button" data-modal-action="close">Cancel</button><button class="record-primary" type="submit" form="record-edit-form" data-modal-action="save">${buttonLabel}</button>`;
       } else if (mode === "restore") {
         recordModalContent.innerHTML = `<p>Restore <strong>${entity}</strong> to the active records?</p>`;
@@ -1890,7 +1899,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       const action = currentRecordAction;
       const form = recordModalContent.querySelector("#record-edit-form");
       if (!form.reportValidity()) return;
-      const values = Object.fromEntries([...form.querySelectorAll("[data-action-field]")].map((field) => [field.dataset.actionField, field.value]));
+      const values = Object.fromEntries([...form.querySelectorAll("[data-action-field]")].map((field) => [
+        field.dataset.actionField,
+        field.type === "text" ? field.value.trim() : field.value
+      ]));
       const submit = recordModalFooter.querySelector("[data-modal-action='save']");
       recordActionPending = true;
       document.querySelector("#record-modal-close").disabled = true;
@@ -1909,7 +1921,9 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         recordActionPending = false;
         document.querySelector("#record-modal-close").disabled = false;
         closeRecordAction();
-        showToast(isCreate ? "Record created." : "Record updated.");
+        showToast(isCreate
+          ? action.moduleKey === "customers" ? "Customer added successfully." : "Record created."
+          : action.moduleKey === "customers" ? "Customer updated successfully." : "Record updated.");
         if (activeView === action.moduleKey) void renderModuleRows();
       } catch (error) {
         setRecordActionError(error);

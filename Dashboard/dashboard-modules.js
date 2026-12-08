@@ -601,6 +601,20 @@
     }
     if (!Object.keys(updates).length) throw new TypeError("No editable values were provided.");
 
+    if (moduleKey === "customers") {
+      const customerNo = String(keys.custno ?? "").trim();
+      const result = throwIfError(await client.rpc("update_erp_customer", {
+        p_custno: customerNo,
+        p_custname: updates.custname ?? null,
+        p_address: updates.address ?? null,
+        p_payterm: updates.payterm ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The customer was not updated.");
+      }
+      return true;
+    }
+
     let query = filterActiveRecord(client.from(config.table).update(updates), config.table);
     for (const key of config.keys) query = query.eq(key, keys[key]);
     const result = throwIfError(await query.select(config.keys.join(",")));
@@ -632,6 +646,19 @@
     ]));
     if (config.keys.some((key) => record[key] == null || record[key] === "")) {
       throw new TypeError("All required record keys must be provided.");
+    }
+
+    if (moduleKey === "customers") {
+      const result = throwIfError(await client.rpc("create_erp_customer", {
+        p_custno: record.custno,
+        p_custname: record.custname ?? null,
+        p_address: record.address ?? null,
+        p_payterm: record.payterm ?? null
+      }));
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("The customer was not created.");
+      }
+      return true;
     }
 
     const result = throwIfError(await client.from(config.table).insert(record).select(config.keys.join(",")));

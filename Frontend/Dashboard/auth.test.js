@@ -8,8 +8,18 @@ import { fileURLToPath } from "node:url";
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(directory, "auth.js"), "utf8");
 const window = {};
-vm.runInNewContext(source, { window });
+vm.runInNewContext(source, { window, URL, URLSearchParams });
 const auth = window.HopeAuth;
+
+test("auth redirect errors are read from query strings and fragments", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(auth.getAuthRedirectError(
+    "https://hope.example/Frontend/Login/index.html#error=access_denied&error_code=otp_expired"
+  ))), { code: "otp_expired" });
+  assert.deepEqual(JSON.parse(JSON.stringify(auth.getAuthRedirectError(
+    "https://hope.example/Frontend/Login/index.html?error=access_denied"
+  ))), { code: "access_denied" });
+  assert.equal(auth.getAuthRedirectError("https://hope.example/Frontend/Login/index.html"), null);
+});
 
 test("full_name has first priority", () => {
   assert.equal(

@@ -22,6 +22,16 @@
     return { allowed: false, reason, user: null, role: null, status: null, isPrimarySuperAdmin: false };
   }
 
+  function getAuthRedirectError(locationUrl) {
+    const url = new URL(locationUrl);
+    const hashParams = new URLSearchParams(url.hash.slice(1));
+    const code = url.searchParams.get("error_code")
+      ?? hashParams.get("error_code")
+      ?? url.searchParams.get("error")
+      ?? hashParams.get("error");
+    return code ? { code } : null;
+  }
+
   function isInvalidSessionError(error) {
     return error?.name === "AuthSessionMissingError"
       || error?.status === 401
@@ -155,6 +165,7 @@
 
   window.HopeAuth = Object.freeze({
     getAuthorization,
+    getAuthRedirectError,
     getCurrentAccess,
     getDisplayName,
     getDisplayNameInitials,

@@ -27,12 +27,20 @@
   const storyTitle = document.querySelector("#story-title");
   const storyCopy = document.querySelector("#story-copy");
   const query = new URLSearchParams(window.location.search);
+  const authRedirectError = window.HopeAuth?.getAuthRedirectError(window.location.href) ?? null;
   const recoveryMode = query.get("view") === "recovery";
   const updateMode = query.get("update-password") === "1";
   const returnToStore = query.get("returnTo") === "store";
   const viewTransitionDuration = 100;
   let storyUpdateTimer;
   let viewTransitioning = false;
+
+  function authRedirectErrorMessage(error) {
+    if (error?.code === "otp_expired") {
+      return "This invitation link has expired or was already used. Ask an Admin or Super Admin to send a new invitation.";
+    }
+    return "This invitation link could not be verified. Ask an Admin or Super Admin to send a new invitation.";
+  }
 
   function updateSwitcherOffset() {
     const activeTab = registerTab.getAttribute("aria-selected") === "true" ? registerTab : signinTab;
@@ -110,8 +118,10 @@
   }
 
   if (!client?.auth) {
-    showView(updateMode ? "update" : recoveryMode ? "recovery" : "login");
-    showMessage("The authentication service is unavailable. Please try again later.", "error");
+    showView(authRedirectError ? "login" : updateMode ? "update" : recoveryMode ? "recovery" : "login");
+    showMessage(authRedirectError
+      ? authRedirectErrorMessage(authRedirectError)
+      : "The authentication service is unavailable. Please try again later.", "error");
     loginForm.querySelector("button[type='submit']").disabled = true;
     registerForm.querySelector("button[type='submit']").disabled = true;
     recoveryForm.querySelector("button[type='submit']").disabled = true;
@@ -301,6 +311,7 @@
   });
 
   client.auth.onAuthStateChange((event) => {
+    if (authRedirectError) return;
     if (event === "PASSWORD_RECOVERY") {
       showView("update");
       showMessage("Choose and confirm your new password.", "success");
@@ -317,14 +328,18 @@
     button.addEventListener("click", () => { void showView(button.dataset.mode); });
   });
 
-  if (query.get("view") === "register") void showView("register", false);
+  if (authRedirectError) void showView("login", false);
+  else if (query.get("view") === "register") void showView("register", false);
   else if (recoveryMode) void showView("recovery", false);
   else if (updateMode) void showView("update", false);
   else void showView("login", false);
 
   const accountNotice = query.get("account");
   const authReason = query.get("reason");
-  if (accountNotice === "pending" || accountNotice === "blocked") {
+  if (authRedirectError) {
+    showMessage(authRedirectErrorMessage(authRedirectError), "error");
+    window.history.replaceState({}, "", window.location.pathname);
+  } else if (accountNotice === "pending" || accountNotice === "blocked") {
     showMessage(denyMessage(accountNotice), "error");
   } else if (query.get("reason") === "unconfigured") {
     showMessage(denyMessage("unconfigured"), "error");

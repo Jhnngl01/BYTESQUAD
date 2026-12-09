@@ -346,6 +346,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .record-modal{width:min(620px,100%);max-height:min(82vh,760px);display:flex;flex-direction:column;overflow:auto;border:1px solid rgba(201,218,250,.16);border-radius:12px;background:#0d1423}
 .record-modal-overlay.employee-edit-open .record-modal{width:min(960px,100%)}
 .record-modal-overlay.payment-history-open .record-modal{width:min(820px,100%)}
+.record-modal-overlay.record-view-open:not(.employee-detail-open) .record-modal{width:min(960px,100%);max-height:min(90vh,900px);overflow:hidden}
+.record-view-open:not(.employee-detail-open) .record-modal-header,.record-view-open:not(.employee-detail-open) .record-modal-footer{flex:none}
+.record-view-open:not(.employee-detail-open) .record-modal-content{min-height:0;flex:1;overflow:auto}
+.record-view-open:not(.employee-detail-open) .record-detail-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 .record-modal-header,.record-modal-footer{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
 .record-modal-heading{min-width:0;display:flex;align-items:center;gap:12px}
 .record-modal-heading-copy{min-width:0}
@@ -467,6 +471,8 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
   .payment-transaction-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .record-modal-header,.record-modal-footer{padding-inline:13px}
   .record-modal-content{padding:14px}
+  .record-view-open:not(.employee-detail-open) .record-modal{width:100%;max-height:calc(100vh - 20px)}
+  .record-view-open:not(.employee-detail-open) .record-detail-list{grid-template-columns:minmax(0,1fr)}
   .employee-detail-open .record-modal{width:100%;border-radius:0}
   .employee-detail-open .record-modal-header{padding:17px}
   .employee-detail-open .record-modal-footer{padding:13px 17px}
@@ -1312,6 +1318,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordActionModal.classList.remove("payment-history-open");
       recordActionModal.classList.remove("employee-detail-open");
       recordActionModal.classList.remove("employee-edit-open");
+      recordActionModal.classList.remove("record-view-open");
       if (mode === "edit" && action.moduleKey === "people" && !action.nested) {
         recordActionModal.classList.add("employee-edit-open");
       }
@@ -1343,6 +1350,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           : mode === "create" ? "The new record will be saved using your authenticated Hope ERP permissions."
             : mode === "edit" ? "Changes are saved to the authenticated Hope ERP database." : action.entityLabel;
       if (mode === "view") {
+        recordActionModal.classList.add("record-view-open");
         if (action.moduleKey === "people" && !action.nested) {
           recordActionModal.classList.add("employee-detail-open");
           const value = (label) => action.details.find((detail) => detail.label === label)?.value;
@@ -1540,6 +1548,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordActionModal.classList.remove("payment-history-open");
       recordActionModal.classList.remove("employee-detail-open");
       recordActionModal.classList.remove("employee-edit-open");
+      recordActionModal.classList.remove("record-view-open");
       document.querySelector("#record-modal-close").setAttribute("aria-label", "Close dialog");
       currentRecordAction = null;
       currentActionPermissions = null;
@@ -1821,6 +1830,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       const requestId = ++detailModalRequestId;
       recordActionModal.classList.remove("payment-history-open");
       recordActionModal.classList.remove("employee-detail-open");
+      recordActionModal.classList.remove("record-view-open");
       document.querySelector("#record-modal-close").setAttribute("aria-label", "Close dialog");
       actionReturnFocus = document.activeElement;
       currentRecordAction = null;
@@ -1930,6 +1940,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       currentActionPermissions = null;
       activeNestedList = null;
       recordActionModal.classList.add("payment-history-open");
+      recordActionModal.classList.remove("record-view-open");
       recordModalTitle.textContent = `Payments — ${transaction}`;
       recordModalSubtitle.textContent = [customer, salesDate].filter((item) => item && item !== "—").join(" · ");
       recordModalContent.innerHTML = renderLoadingIndicator("Loading payment history…");
@@ -1972,6 +1983,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordActionModal.hidden = true;
       recordActionModal.classList.remove("payment-history-open");
       recordActionModal.classList.remove("employee-detail-open");
+      recordActionModal.classList.remove("record-view-open");
       document.querySelector("#employee-detail-avatar").hidden = true;
       document.querySelector("#employee-detail-number").hidden = true;
       document.querySelector("#record-modal-close").setAttribute("aria-label", "Close dialog");

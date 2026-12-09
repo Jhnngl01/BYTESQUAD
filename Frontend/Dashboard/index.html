@@ -615,6 +615,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 #module-table .detail-table th,#module-table .detail-table td,.record-modal-content .detail-table th,.record-modal-content .detail-table td{height:auto;padding:8px 10px}
 #module-table .detail-table th:last-child,#module-table .detail-table td:last-child{text-align:right}
 .record-modal-content .detail-table{width:100%;table-layout:auto}
+.nested-record-table{width:max-content;min-width:100%;table-layout:auto}
+.nested-record-table .actions-column{width:1%;white-space:nowrap}
+.nested-record-table .actions-column .row-actions{flex-wrap:nowrap;white-space:nowrap}
+.nested-record-table td{vertical-align:middle}
 .nested-record-toolbar{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nested-record-toolbar input{min-width:170px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:5px;color:#dce6f8;background:rgba(255,255,255,.025);font:11px var(--sans)}
 .nested-record-toolbar .record-status-tabs{margin-left:auto}
@@ -1761,10 +1765,11 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
           ? `<button class="primary-button" type="button" data-nested-add>Add ${escapeHtml(result.actionConfig.entityLabel)}</button>`
           : "";
         const header = result.columns.map((column) => {
-          const label = escapeHtml(list.moduleKey === "jobhistory" && column.label === "Effective date" ? "Date" : column.label);
-          return `<th scope="col">${list.moduleKey !== "jobhistory" && column.sortKey
-            ? `<button class="table-sort" type="button" data-nested-sort="${escapeHtml(column.sortKey)}">${label}${list.sortKey === column.sortKey ? (list.ascending ? " ↑" : " ↓") : ""}</button>`
-            : label}</th>`;
+          const shortLabels = { "Recorded unit price": "Unit price", "Recorded line total": "Line total" };
+          const label = list.moduleKey === "jobhistory" && column.label === "Effective date"
+            ? "Date"
+            : shortLabels[column.label] || column.label;
+          return `<th scope="col">${escapeHtml(label)}</th>`;
         }).join("") + (list.moduleKey === "jobhistory" ? "<th scope=\"col\">Status</th>" : "");
         const isJobHistory = list.moduleKey === "jobhistory";
         const body = result.rows.map((row, index) => {
@@ -1778,7 +1783,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         const pagination = pageCount > 1
           ? `<div class="nested-record-pagination"><button type="button" data-nested-page="-1"${list.page === 1 ? " disabled" : ""}>Previous</button><span>Page ${list.page} of ${pageCount}</span><button type="button" data-nested-page="1"${list.page === pageCount ? " disabled" : ""}>Next</button></div>`
           : "";
-        const listContent = `${list.notice ? `<p class="module-status">${escapeHtml(formatModuleNotice(list.notice))}</p>` : ""}<div class="nested-record-toolbar"><input type="search" value="${escapeHtml(list.search)}" data-nested-search aria-label="Search ${escapeHtml(list.label)}" placeholder="Search ${escapeHtml(list.label)}">${statusTabs}${addButton}</div><div class="data-table-wrap modal-body-scroll"><table class="detail-table"><thead><tr>${header}<th class="actions-column" scope="col">Actions</th></tr></thead><tbody>${body}${empty}</tbody></table></div>${pagination}`;
+        const listContent = `${list.notice ? `<p class="module-status">${escapeHtml(formatModuleNotice(list.notice))}</p>` : ""}<div class="nested-record-toolbar"><input type="search" value="${escapeHtml(list.search)}" data-nested-search aria-label="Search ${escapeHtml(list.label)}" placeholder="Search ${escapeHtml(list.label)}">${statusTabs}${addButton}</div><div class="data-table-wrap modal-body-scroll"><table class="detail-table nested-record-table"><thead><tr>${header}<th class="actions-column" scope="col">Actions</th></tr></thead><tbody>${body}${empty}</tbody></table></div>${pagination}`;
         if (list.inline) {
           const host = getInlineNestedListHost(list);
           if (!host) return;
@@ -2431,7 +2436,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
         notice.textContent = showModuleNotice ? noticeParts.warning : "";
         notice.hidden = !showModuleNotice;
         const defaultCaption = activeView === "sales"
-          ? "Live sales data · Mockup values are display-only and are not saved."
+          ? "Live sales data."
           : "Live Supabase data · permission-gated actions";
         document.querySelector("#module-caption").textContent = noticeParts.caption || defaultCaption;
         const hiddenRenderers = activeView === "people" ? ["job-history"]
@@ -2677,14 +2682,6 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       const page = event.target.closest("[data-nested-page]");
       if (page && !page.disabled) {
         list.page += Number(page.dataset.nestedPage);
-        void renderNestedRecordList();
-        return;
-      }
-      const sort = event.target.closest("[data-nested-sort]");
-      if (sort) {
-        list.ascending = list.sortKey === sort.dataset.nestedSort ? !list.ascending : true;
-        list.sortKey = sort.dataset.nestedSort;
-        list.page = 1;
         void renderNestedRecordList();
         return;
       }

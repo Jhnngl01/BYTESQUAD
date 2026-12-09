@@ -811,7 +811,7 @@ test("sales show recorded totals and mockup values when legacy details are incom
   });
 
   const request = calls.find((call) => call.table === "sales");
-  assert.equal(request.columns, "transno,salesdate,custno,empno,payterm,customer(custname),employee(firstname,lastname),salesdetail(prodcode,quantity,unitprice,product(description)),is_deleted");
+  assert.equal(request.columns, "transno,salesdate,custno,empno,payterm,customer(custname,payterm),employee(firstname,lastname),salesdetail(prodcode,quantity,unitprice,product(description)),is_deleted");
   assert(request.filters.some((filter) => filter.type === "eq" && filter.field === "salesdetail.is_deleted" && filter.value === false));
   assert(request.filters.some((filter) => filter.type === "eq" && filter.field === "salesdetail.product.is_deleted" && filter.value === false));
   assert(request.filters.some((filter) => filter.type === "gte" && filter.field === "salesdate"));
@@ -819,7 +819,7 @@ test("sales show recorded totals and mockup values when legacy details are incom
   assert.equal(result.rows[0][0], "HM000001");
   assert.equal(result.rows[0][4], "COD");
   assert.equal(result.rows[0][5], "Storefront order");
-  assert.equal(result.rows[0][6], "Mockup 25.00");
+  assert.equal(result.rows[0][6], "$25.00");
   assert.deepEqual(plain(result.rows[0][7]), [
     { productCode: "P00001", description: "Widget", quantity: "2", unitPrice: "Recorded 12.50", lineTotal: "Recorded 25.00" },
     { productCode: "P00003", description: null, quantity: "—", unitPrice: "Mockup 25.00", lineTotal: "Mockup 0.00" }
@@ -838,7 +838,7 @@ test("sales remain visible when storefront-only snapshot columns are absent", as
         custno: "C0001",
         empno: "E0001",
         is_deleted: false,
-        customer: { custname: "Customer One" },
+        customer: { custname: "Customer One", payterm: "30D" },
         employee: { firstname: "Ada", lastname: "Lovelace" },
         salesdetail: [{
           prodcode: "P00001",
@@ -863,14 +863,14 @@ test("sales remain visible when storefront-only snapshot columns are absent", as
   assert.equal(salesRequests.length, 3);
   assert(salesRequests[0].columns.includes("payterm"));
   assert(salesRequests[0].columns.includes("unitprice"));
-  assert(salesRequests[1].columns.includes("payterm"));
+  assert(salesRequests[1].columns.includes(",payterm,"));
   assert.equal(salesRequests[1].columns.includes("unitprice"), false);
-  assert.equal(salesRequests[2].columns.includes("payterm"), false);
+  assert.equal(salesRequests[2].columns.includes(",payterm,"), false);
   assert.equal(salesRequests[2].columns.includes("unitprice"), false);
   assert.equal(result.rows[0][0], "TR000001");
-  assert.equal(result.rows[0][4], "Mockup: COD");
-  assert.equal(result.rows[0][5], "ERP");
-  assert.equal(result.rows[0][6], "Mockup 50.00");
+  assert.equal(result.rows[0][4], "30D");
+  assert.equal(result.rows[0][5], "Storefront order");
+  assert.equal(result.rows[0][6], "$50.00");
   assert.deepEqual(plain(result.rows[0][7]), [{
     productCode: "P00001",
     description: "Widget",
@@ -913,7 +913,7 @@ test("sales use current catalog estimates only when Pricing read access is grant
     sortKey: "date",
     ascending: false
   });
-  assert.equal(allowedResult.rows[0][6], "Est. 25.00");
+  assert.equal(allowedResult.rows[0][6], "$25.00");
   assert.deepEqual(plain(allowedResult.rows[0][7]), [{
     productCode: "P00001",
     description: "Widget",
@@ -935,9 +935,61 @@ test("sales use current catalog estimates only when Pricing read access is grant
     sortKey: "date",
     ascending: false
   });
-  assert.equal(deniedResult.rows[0][6], "Mockup 50.00");
+  assert.equal(deniedResult.rows[0][6], "$50.00");
   assert.equal(denied.calls.some((call) => call.table === "pricehist"), false);
   assert.doesNotMatch(deniedResult.notice, /Pricing access|recorded unit prices/i);
+});
+
+test("sales detail shows permitted unit prices and calculates line totals", async () => {
+  const rows = {
+    salesdetail: [
+      {
+        transno: "TR000004",
+        prodcode: "P00001",
+        quantity: 3,
+        unitprice: null,
+        is_deleted: false,
+        product: { description: "Estimated widget", is_deleted: false }
+      },
+      {
+        transno: "TR000004",
+        prodcode: "P00002",
+        quantity: 2,
+        unitprice: "7.25",
+        is_deleted: false,
+        product: { description: "Recorded widget", is_deleted: false }
+      }
+    ],
+    pricehist: [{
+      effdate: "2024-01-01",
+      prodcode: "P00001",
+      unitprice: "12.50",
+      is_deleted: false
+    }]
+  };
+  const allowed = createHarness({ rows });
+  const state = {
+    page: 1,
+    search: "",
+    activeFilters: {},
+    sortKey: "product",
+    ascending: true,
+    parentValue: "TR000004"
+  };
+  const result = await allowed.api.load(allowed.client, "salesdetail", state);
+
+  assert.deepEqual(plain(result.rows), [
+    ["Estimated widget", "P00001", "3", "$12.50", "$37.50"],
+    ["Recorded widget", "P00002", "2", "$7.25", "$14.50"]
+  ]);
+  assert(allowed.calls.some((call) => call.table === "pricehist"));
+  assert(allowed.calls.find((call) => call.table === "salesdetail")
+    .filters.some((filter) => filter.type === "eq" && filter.field === "transno" && filter.value === "TR000004"));
+
+  const denied = createHarness({ rows, permissions: { pricing: false } });
+  const deniedResult = await denied.api.load(denied.client, "salesdetail", state);
+  assert.deepEqual(plain(deniedResult.rows[0].slice(3)), ["—", "—"]);
+  assert.equal(denied.calls.some((call) => call.table === "pricehist"), false);
 });
 
 test("sales label fully recorded totals as recorded", async () => {
@@ -969,7 +1021,7 @@ test("sales label fully recorded totals as recorded", async () => {
     sortKey: "date",
     ascending: false
   });
-  assert.equal(result.rows[0][6], "Recorded 25.00");
+  assert.equal(result.rows[0][6], "$25.00");
 });
 
 test("Overview recent sales show the four latest transactions", async () => {

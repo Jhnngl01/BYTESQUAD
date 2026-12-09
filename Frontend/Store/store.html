@@ -51,7 +51,6 @@
     .cart-count { min-width: 21px; height: 21px; display: inline-grid; place-items: center; padding: 0 5px; border-radius: 20px; color: var(--blue-dark); background: #eaf1ff; font-size: 11px; }
     .notice { margin-top: 20px; padding: 14px 16px; border: 1px solid #dce5f2; border-radius: 12px; color: #40536f; background: #fff; font-size: 13px; line-height: 1.55; }
     .notice strong { color: var(--ink); }
-    .notice[data-state="permission-denied"], .notice[data-state="connection-error"], .notice[data-state="schema-error"] { border-color: #f2cece; color: #762f36; background: #fff8f8; }
     .notice a { color: var(--blue-dark); font-weight: 700; }
     .hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(250px, .75fr); align-items: center; gap: 46px; padding: 66px 0 54px; }
     .eyebrow { margin: 0 0 12px; color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
@@ -136,8 +135,6 @@
     .skeleton i:nth-child(2) { width: 70%; }
     .skeleton i:nth-child(3) { width: 48%; }
     @keyframes shimmer { to { background-position-x: -200%; } }
-    .store-disclosure { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 11px 14px; border: 1px solid #293d5a; border-radius: 10px; color: #b7c8e0; background: #101a29; font-size: 12px; line-height: 1.5; }
-    .store-disclosure strong { flex: 0 0 auto; color: #a9c8ff; font-size: 10px; letter-spacing: .08em; }
     .auth-field-label { display: grid; gap: 7px; margin-top: 18px; color: #bac8dc; font-size: 12px; font-weight: 650; }
     .order-list > .button { justify-self: start; }
     .cart-totals { display: grid; gap: 7px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -186,7 +183,6 @@
       .hero { grid-template-columns: 1fr; gap: 25px; padding: 46px 0 35px; }
       .hero-card { padding: 18px; }
       .lead { font-size: 14px; }
-      .store-disclosure { align-items: flex-start; }
       .hero-actions .button { flex: 1; }
       .section-head { align-items: start; flex-direction: column; }
       .tools { grid-template-columns: 1fr 1fr; }
@@ -199,7 +195,6 @@
       .content-section { margin-top: 48px; padding: 21px 17px; }
       .three { grid-template-columns: 1fr; }
       .checkout-fields { grid-template-columns: 1fr; }
-      .store-disclosure { flex-direction: column; gap: 5px; }
       .order-card { grid-template-columns: 1fr; }
       .order-card .button { grid-column: 1; grid-row: auto; justify-self: start; }
       .checkout-review-line { align-items: flex-start; }
@@ -238,9 +233,6 @@
     .button:disabled { border-color: #273448; color: #7f8da2; background: #202b3b; }
     .notice { border-color: #26364e; color: #b4c3d8; background: #101927; }
     .notice strong { color: #eef4ff; }
-    .notice[data-state="permission-denied"], .notice[data-state="auth-error"], .notice[data-state="connection-error"], .notice[data-state="schema-error"], .notice[data-state="catalog-error"] { border-color: #61343b; color: #f0b3b8; background: #22151c; }
-    .store-disclosure { border-color: #293d5a; color: #b7c8e0; background: #101a29; }
-    .store-disclosure strong { color: #a9c8ff; }
     .auth-field-label { color: #bac8dc; }
     .hero-card { border-color: #26364d; background: #101927; box-shadow: var(--shadow); }
     .hero-card li { color: #a9b8cc; }
@@ -304,14 +296,6 @@
   </header>
 
   <main id="top" class="wrap">
-    <div class="store-disclosure">
-      <strong>TEST STOREFRONT</strong>
-      <span>Checkout records a test transaction in Hope ERP. No money is collected, no payment is processed, and no delivery is arranged.</span>
-    </div>
-    <div class="notice" id="store-notice" data-state="connecting" role="status" aria-live="polite">
-      <strong>Loading HopeDB catalog.</strong> The storefront does not substitute sample products or prices if the database is unavailable.
-    </div>
-
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">Hope, Inc. · Hope Market</p>
@@ -319,7 +303,6 @@
         <p class="lead">Browse the HopeDB catalog, build an order, and submit a test transaction that appears in Hope ERP Sales. Use fictional information; checkout does not collect payment or arrange delivery.</p>
         <div class="hero-actions">
           <a class="button" href="#shop">Browse products</a>
-          <a class="button secondary" href="#shop">Browse categories</a>
         </div>
       </div>
       <aside class="hero-card" aria-label="Store information">

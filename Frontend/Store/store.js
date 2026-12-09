@@ -32,38 +32,14 @@ const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) => (
 }[character]));
 
 const statusCopy = {
-  connecting: {
-    label: "Connecting…",
-    notice: "<strong>Loading the HopeDB catalog.</strong> No sample products or prices are substituted."
-  },
-  live: {
-    label: "Live catalog",
-    notice: "<strong>Catalog connected.</strong> Products and current prices were read from HopeDB. Checkout saves a transaction in Hope ERP; no payment is collected."
-  },
-  "connection-error": {
-    label: "Connection failed",
-    notice: "<strong>The catalog service could not be reached.</strong> Product and price data remain unverified. Check Supabase and Edge Function connectivity, then retry."
-  },
-  "permission-denied": {
-    label: "Access denied",
-    notice: "<strong>Supabase denied the catalog read.</strong> No product data is assumed or substituted. Catalog access must be granted by an authorized administrator."
-  },
-  "auth-error": {
-    label: "Session expired",
-    notice: "<strong>Your Supabase session expired or could not be refreshed.</strong> Sign in with an authorized Hope ERP account, then retry."
-  },
-  "schema-error": {
-    label: "Schema mismatch",
-    notice: "<strong>The catalog schema does not support safe active-row filtering.</strong> Resolve the schema mismatch before using checkout."
-  },
-  "catalog-error": {
-    label: "Catalog unavailable",
-    notice: "<strong>The catalog service did not return a usable response.</strong> This does not confirm that the database is empty or access was denied. Check the service configuration and database response, then retry."
-  },
-  "partial-catalog": {
-    label: "Prices unavailable",
-    notice: "<strong>Products loaded, but price history could not be read.</strong> Products remain visible without prices and cannot be checked out."
-  }
+  connecting: "Connecting…",
+  live: "Live catalog",
+  "connection-error": "Connection failed",
+  "permission-denied": "Access denied",
+  "auth-error": "Session expired",
+  "schema-error": "Schema mismatch",
+  "catalog-error": "Catalog unavailable",
+  "partial-catalog": "Prices unavailable"
 };
 
 const productShapes = {
@@ -163,11 +139,16 @@ function persistCart() {
 function setStatus(mode, detail = "") {
   state.mode = mode;
   const content = statusCopy[mode] ?? statusCopy["catalog-error"];
-  $("#store-status").dataset.state = mode;
-  $("#store-status").textContent = content.label;
-  $("#store-notice").dataset.state = mode;
-  $("#store-notice").innerHTML = content.notice;
-  if (detail) $("#store-notice").append(document.createTextNode(` ${detail}`));
+  const status = $("#store-status");
+  status.dataset.state = mode;
+  status.textContent = content;
+  if (detail) {
+    status.title = detail;
+    status.setAttribute("aria-label", `${content}. ${detail}`);
+  } else {
+    status.removeAttribute("title");
+    status.removeAttribute("aria-label");
+  }
   $("#refresh-catalog").disabled = mode === "connecting";
 }
 
@@ -330,7 +311,6 @@ function renderCart() {
     </div>
     <div class="dialog-foot">
       <button class="button secondary" type="button" data-clear ${hasItems ? "" : "disabled"}>Clear cart</button>
-      <button class="button secondary" type="button" data-close>Continue shopping</button>
       <button class="button" type="button" data-checkout ${canCheckout ? "" : "disabled"}>${state.checkoutPending ? "Saving order…" : "Continue to checkout"}</button>
     </div>
   </div>`;
@@ -1152,7 +1132,9 @@ $("#store-nav").addEventListener("click", (event) => {
 });
 document.querySelectorAll("dialog").forEach((dialog) => {
   dialog.addEventListener("click", (event) => {
-    if (event.target === dialog && !(dialog.id === "checkout-dialog" && state.checkoutPending)) dialog.close();
+    if (event.target === dialog
+      && !["info-dialog", "cart-dialog"].includes(dialog.id)
+      && !(dialog.id === "checkout-dialog" && state.checkoutPending)) dialog.close();
   });
 });
 $("#checkout-dialog").addEventListener("cancel", (event) => {

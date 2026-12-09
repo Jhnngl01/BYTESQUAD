@@ -1,7 +1,6 @@
 (() => {
   const pageSize = 10;
   const SALES_MOCKUP_UNIT_PRICE_CENTS = 2500;
-  const SALES_MOCKUP_PAYMENT_TERM = "COD";
   const permissionRequests = new Map();
   const softDeleteUnavailable = new Set();
   const numberFormat = new Intl.NumberFormat();
@@ -151,8 +150,8 @@
     sales: {
       permission: "sales",
       table: "sales",
-      select: "transno,salesdate,custno,empno,payterm,customer(custname),employee(firstname,lastname),salesdetail(prodcode,quantity,unitprice,product(description))",
-      schemaFallbackSelect: "transno,salesdate,custno,empno,payterm,customer(custname),employee(firstname,lastname),salesdetail(prodcode,quantity,product(description))",
+      select: "transno,salesdate,custno,empno,payterm,customer(custname,payterm),employee(firstname,lastname),salesdetail(prodcode,quantity,unitprice,product(description))",
+      schemaFallbackSelect: "transno,salesdate,custno,empno,payterm,customer(custname,payterm),employee(firstname,lastname),salesdetail(prodcode,quantity,product(description))",
       activeRelations: ["customer", "employee", "salesdetail", "salesdetail.product"],
       dateField: "salesdate",
       search: ["transno", "custno", "empno"],
@@ -168,8 +167,8 @@
         { label: "Sale date", value: (row) => row.salesdate, sortKey: "date" },
         { label: "Customer", value: (row) => row.customer?.custname || row.custno, sortKey: "customer" },
         { label: "Employee", value: (row) => [row.employee?.firstname, row.employee?.lastname].filter(Boolean).join(" ") || row.empno, sortKey: "employee" },
-        { label: "Payment terms", value: (row) => row.payterm || `Mockup: ${SALES_MOCKUP_PAYMENT_TERM}` },
-        { label: "Transaction type", value: (row) => String(row.transno ?? "").startsWith("HM") ? "Storefront order" : "ERP" },
+        { label: "Payment terms", value: (row) => row.payterm || row.customer?.payterm || null },
+        { label: "Transaction type", value: () => "Storefront order" },
         {
           label: "Sales total",
           value: (row) => {
@@ -845,13 +844,13 @@
       throw new TypeError("The Supabase response did not include paginated records and an exact count.");
     }
     let salesCurrentPrices = new Map();
-    if (table === "sales" && result.data.some((sale) => Array.isArray(sale.salesdetail)
-      && sale.salesdetail.some((item) => paymentAmountCents(item.unitprice) === null))) {
-      const productCodes = [...new Set(result.data.flatMap((sale) =>
-        (Array.isArray(sale.salesdetail) ? sale.salesdetail : [])
-          .filter((item) => paymentAmountCents(item.unitprice) === null && item.prodcode)
-          .map((item) => item.prodcode)
-      ))];
+    const salesPriceItems = table === "sales"
+      ? result.data.flatMap((sale) => Array.isArray(sale.salesdetail) ? sale.salesdetail : [])
+      : table === "salesdetail" ? result.data : [];
+    if (salesPriceItems.some((item) => paymentAmountCents(item.unitprice) === null)) {
+      const productCodes = [...new Set(salesPriceItems
+        .filter((item) => paymentAmountCents(item.unitprice) === null && item.prodcode)
+        .map((item) => item.prodcode))];
       if (productCodes.length) {
         try {
           if (await hasReadPermission(client, "pricing")) {
@@ -859,19 +858,27 @@
             salesCurrentPrices = currentPriceByProduct(priceHistory.records);
           }
         } catch (error) {
-          console.error("Could not load current catalog estimates for Sales Management.", error);
+          console.error("Could not load current catalog estimates for Sales records.", error);
         }
       }
     }
+    const salesDetailAmounts = table === "salesdetail"
+      ? result.data.map((item) => salesDetailAmountsDisplay(item, salesCurrentPrices))
+      : [];
     const salesTotals = table === "sales"
       ? result.data.map((sale) => salesTotalDisplay(sale, salesCurrentPrices))
       : [];
     const rows = result.data.map((record, rowIndex) => columns.map((column) => {
+      if (table === "salesdetail" && column.label === "Recorded unit price") {
+        return salesDetailAmounts[rowIndex].unitPrice;
+      }
+      if (table === "salesdetail" && column.label === "Recorded line total") {
+        return salesDetailAmounts[rowIndex].lineTotal;
+      }
       if (table === "sales" && column.label === "Sales total") {
         const total = salesTotals[rowIndex];
         if (!total) return "—";
-        const prefix = total.source === "estimate" ? "Est. " : total.source === "mock" ? "Mockup " : "Recorded ";
-        return `${prefix}${formatSalesCents(total.cents)}`;
+        return `$${formatSalesCents(total.cents)}`;
       }
       if (table === "sales" && column.renderer === "line-items") {
         return salesLineItemsDisplay(record, salesCurrentPrices);
@@ -1349,6 +1356,23 @@
     if (!Number.isFinite(quantity) || quantity < 0 || quantity > 99_999_999) return null;
     const hundredths = Math.round(quantity * 100);
     return Math.abs(quantity * 100 - hundredths) < 0.000001 ? hundredths : null;
+  }
+
+  function salesDetailAmountsDisplay(item, currentPrices) {
+    const recordedPriceCents = paymentAmountCents(item.unitprice);
+    const unitPriceCents = recordedPriceCents ?? currentPrices.get(item.prodcode)?.cents ?? null;
+    const quantityHundredths = salesQuantityHundredths(item.quantity);
+    let lineTotalCents = null;
+    if (unitPriceCents !== null && quantityHundredths !== null) {
+      const rawLineTotalCents = BigInt(unitPriceCents) * BigInt(quantityHundredths);
+      const absoluteLineTotalCents = rawLineTotalCents < 0n ? -rawLineTotalCents : rawLineTotalCents;
+      const roundedLineTotalCents = (absoluteLineTotalCents + 50n) / 100n;
+      lineTotalCents = rawLineTotalCents < 0n ? -roundedLineTotalCents : roundedLineTotalCents;
+    }
+    return {
+      unitPrice: unitPriceCents === null ? "—" : `$${formatSalesCents(BigInt(unitPriceCents))}`,
+      lineTotal: lineTotalCents === null ? "—" : `$${formatSalesCents(lineTotalCents)}`
+    };
   }
 
   function salesLineAmounts(item, currentPrices) {

@@ -605,3 +605,53 @@ test("permission bundle validation rejects write-without-read and report writes 
   await assert.rejects(api.savePermissionBundle(client, account.id, permissions), /Reports access is read-only/);
   assert.equal(calls, 0);
 });
+
+test("regular-user account creation, profile edit, and access actions use protected Edge Function requests", async () => {
+  const api = createAdminApi();
+  const calls = [];
+  const client = {
+    functions: {
+      async invoke(name, options) {
+        calls.push({ name, options });
+        const action = options.body.action;
+        if (action === "create-user") {
+          return { data: { user: { ...account, name: options.body.fullName, username: options.body.username, role: "user", status: "pending" } }, error: null };
+        }
+        return {
+          data: { user: { ...account, name: options.body.fullName ?? account.name, username: options.body.username ?? account.username, status: action === "block-user" ? "blocked" : action === "unblock-user" ? "active" : account.status } },
+          error: null
+        };
+      }
+    }
+  };
+
+  const created = await api.createUser(client, {
+    email: "new-user@example.test",
+    fullName: "New User",
+    username: "new.user",
+    role: "user"
+  });
+  assert.equal(created.status, "pending");
+
+  const updated = await api.updateUserProfile(client, account.id, {
+    email: "updated@example.test",
+    fullName: "Updated User",
+    username: "updated.user"
+  });
+  assert.equal(updated.name, "Updated User");
+
+  const blocked = await api.setUserAccess(client, account.id, true);
+  assert.equal(blocked.status, "blocked");
+  const unblocked = await api.setUserAccess(client, account.id, false);
+  assert.equal(unblocked.status, "active");
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.map((call) => call.options.body.action))), [
+    "create-user", "update-user-profile", "block-user", "unblock-user"
+  ]);
+  await assert.rejects(api.createUser(client, {
+    email: "invalid",
+    fullName: "Invalid User",
+    username: "invalid",
+    role: "superadmin"
+  }), /valid email|role|Super Admin/i);
+});

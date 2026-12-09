@@ -1959,6 +1959,50 @@
     };
   }
 
+  async function loadEmployeeProfile(client, employeeNo) {
+    if (typeof employeeNo !== "string" || !employeeNo.trim()) {
+      throw new TypeError("A valid employee ID is required.");
+    }
+    if (!await hasReadPermission(client, "employees")) {
+      throw new Error("You do not have read permission for employee profiles.");
+    }
+    const employeeId = employeeNo.trim();
+    const response = throwIfError(await client.rpc("get_erp_employee_profile", {
+      p_empno: employeeId
+    }));
+    if (!response.data || typeof response.data !== "object") {
+      throw new TypeError("The employee profile did not return a valid record.");
+    }
+    const profile = response.data;
+    return {
+      empno: profile.empno,
+      firstname: profile.firstname,
+      lastname: profile.lastname,
+      hiredate: profile.hiredate,
+      sepdate: profile.sepdate,
+      isDeleted: Boolean(profile.is_deleted),
+      employmentStatus: profile.employment_status,
+      currentJobCode: profile.current_jobcode,
+      currentJobDescription: profile.current_jobdesc,
+      currentDepartmentCode: profile.current_deptcode,
+      currentDepartmentName: profile.current_deptname,
+      jobHistoryVisible: Boolean(profile.job_history_visible),
+      jobHistory: profile.job_history_visible && Array.isArray(profile.job_history)
+        ? profile.job_history.map((entry) => ({
+            effectiveDate: entry.effdate,
+            changeType: entry.change_type,
+            previousJobCode: entry.previous_jobcode,
+            previousDepartmentCode: entry.previous_deptcode,
+            position: entry.new_jobdesc || entry.new_jobcode,
+            department: entry.new_deptname || entry.new_deptcode,
+            previousSalary: entry.previous_salary,
+            newSalary: entry.new_salary,
+            reason: entry.reason
+          }))
+        : []
+    };
+  }
+
   async function loadTransactionPayments(client, transactionNo) {
     if (typeof transactionNo !== "string" || !transactionNo.trim()) {
       throw new TypeError("A valid transaction number is required to load payments.");
@@ -2028,6 +2072,7 @@
     filters: Object.freeze(filters),
     getAccessibleModules,
     hasReadPermission,
+    loadEmployeeProfile,
     loadTransactionPayments,
     markRecordInactive,
     createRecord,

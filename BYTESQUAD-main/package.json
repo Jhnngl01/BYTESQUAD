@@ -1,0 +1,18 @@
+{
+  "name": "bytesquad",
+  "version": "1.0.0",
+  "description": "Hope Inc. ERP local development server",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --open /Frontend/homepage/",
+    "build": "vite build",
+    "test:store": "node --test Frontend/Store/store-data.test.js Frontend/Store/storefront-api.test.js Backend/supabase/functions/_shared/storefront-catalog.test.js Backend/supabase/functions/_shared/storefront-checkout.test.js Backend/supabase/functions/_shared/storefront-cors.test.js Backend/supabase/functions/_shared/storefront-order-lookup.test.js Backend/supabase/migrations/storefront-migration.test.js",
+    "test:permissions": "node --test Frontend/Dashboard/auth.test.js Frontend/Dashboard/dashboard-admin.test.js Backend/supabase/functions/manage-erp-users/authorization.test.js Backend/supabase/functions/_shared/erp-access-request.test.js Backend/supabase/migrations/erp-sales-read-default.test.js"
+  },
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "supabase": "^3.5.0",
+    "vite": "^8.3.8"
+  },
+  "private": true
+}

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b15">
+  <title>Sign in — Hope, Inc.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --night: #050813;
+      --panel: #0b1120;
+      --line: rgba(201, 218, 250, .13);
+      --text: #f0f3ff;
+      --muted: #a0acc3;
+      --accent: #3b82f6;
+      --accent-soft: #9dc7ff;
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: Manrope, "Segoe UI", sans-serif;
+      --mono: "DM Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      color: var(--text);
+      background: #070b15;
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; }
+    .site-frame {
+      position: relative;
+      isolation: isolate;
+      width: min(1540px, 100%);
+      min-height: calc(100vh - 32px);
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid rgba(155, 190, 255, .18);
+      border-radius: 22px;
+      background: var(--night);
+      box-shadow: 0 0 90px rgba(38, 99, 235, .14);
+    }
+    .site-frame::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background:
+        repeating-linear-gradient(90deg, transparent 0 21px, rgba(202, 218, 250, .025) 22px, transparent 23px),
+        radial-gradient(ellipse at 2% 38%, rgba(37, 99, 235, .2), transparent 38%);
+      content: "";
+      pointer-events: none;
+    }
+    .site-header { padding: 20px clamp(20px, 4vw, 48px) 0; }
+    .nav-wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      min-height: 58px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(5, 10, 13, .72);
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+    .logo-icon {
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--accent);
+      border-radius: 8px 3px 8px 3px;
+      color: var(--accent-soft);
+      font: 500 14px var(--mono);
+      transform: rotate(-8deg);
+    }
+    .brand-name { font: 600 23px var(--serif); }
+    .back-link { color: #c4cfe4; font-size: 12px; transition: color .2s ease; }
+    .back-link:hover { color: var(--accent-soft); }
+    .login-layout {
+      width: min(1160px, calc(100% - 48px));
+      min-height: min(760px, calc(100vh - 150px));
+      margin: 0 auto;
+      padding: 64px 0 72px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+      align-items: center;
+      gap: clamp(42px, 8vw, 120px);
+      animation: rise-in .7s both ease-out;
+    }
+    .story { max-width: 570px; transition: opacity .1s ease, transform .1s ease; }
+    .story.is-changing { opacity: 0; transform: translateY(8px); }
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--accent-soft);
+      font: 10px var(--mono);
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    h1, h2, p { margin-top: 0; }
+    .story h1 {
+      margin-bottom: 20px;
+      color: #f0f3ff;
+      font: 500 clamp(46px, 5vw, 66px)/.98 var(--serif);
+      letter-spacing: -1.5px;
+    }
+    .story h1 br { display: block; }
+    .story h1 span { color: #9dc7ff; font-style: italic; }
+    .story-copy { max-width: 470px; margin: 0; color: #b6c1d6; font-size: 13px; line-height: 1.8; }
+    .login-card {
+      min-height: 560px;
+      padding: 34px clamp(25px, 3.2vw, 42px);
+      border: 1px solid rgba(190, 210, 245, .16);
+      border-radius: 14px;
+      background: linear-gradient(155deg, rgba(17, 27, 47, .98), rgba(8, 13, 25, .98));
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .35), inset 0 1px rgba(255, 255, 255, .035);
+    }
+    .card-eyebrow { margin-bottom: 11px; font-size: 9px; }
+    .auth-switcher { position: relative; margin-bottom: 29px; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border: 1px solid rgba(201, 218, 250, .11); border-radius: 8px; background: rgba(0, 0, 0, .14); }
+    .auth-switch-indicator { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 12px) / 2); border: 1px solid rgba(126, 171, 255, .22); border-radius: 5px; background: rgba(59, 130, 246, .14); transition: left .16s cubic-bezier(.2, .75, .25, 1), width .14s ease; pointer-events: none; }
+    .auth-switch {
+      position: relative;
+      z-index: 1;
+      min-height: 38px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      color: #8998b4;
+      background: transparent;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .auth-switch[aria-selected="true"] { color: #eff5ff; }
+    .auth-switch:disabled { opacity: 1; cursor: default; }
+    .auth-switch:focus-visible, .mode-link:focus-visible, input:focus-visible, .submit-button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 3px; }
+    .auth-view h2 { margin-bottom: 8px; color: #f0f3ff; font: 500 32px var(--serif); }
+    .auth-view { transition: opacity .1s ease, transform .1s ease; }
+    .auth-view.is-exiting { opacity: 0; transform: translateX(var(--exit-shift, -18px)); pointer-events: none; }
+    .auth-view.is-entering { opacity: 0; transform: translateX(var(--enter-shift, 22px)); transition: none; pointer-events: none; }
+    .card-intro { margin-bottom: 22px; color: #9aa8c2; font-size: 11px; line-height: 1.7; }
+    .auth-form { display: grid; gap: 16px; }
+    .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 7px; }
+    .field label { color: #dce5f6; font-size: 10px; font-weight: 600; }
+    .field input {
+      width: 100%;
+      min-height: 43px;
+      padding: 0 12px;
+      border: 1px solid rgba(201, 218, 250, .16);
+      border-radius: 6px;
+      outline: none;
+      color: var(--text);
+      background: rgba(255, 255, 255, .025);
+      font-size: 11px;
+    }
+    .field input:focus { border-color: rgba(126, 171, 255, .7); box-shadow: 0 0 0 3px rgba(59, 130, 246, .12); }
+    .password-control { position: relative; }
+    .password-control input { padding-right: 44px; }
+    .password-toggle { position: absolute; top: 50%; right: 9px; width: 28px; height: 28px; padding: 5px; display: grid; place-items: center; transform: translateY(-50%); border: 0; border-radius: 4px; color: #9aa8c2; background: transparent; cursor: pointer; }
+    .password-toggle:hover { color: #eff5ff; }
+    .password-toggle:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+    .password-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+    .password-toggle [data-eye-open] { display: none; }
+    .password-toggle[aria-pressed="true"] [data-eye-open] { display: block; }
+    .password-toggle[aria-pressed="true"] [data-eye-closed] { display: none; }
+    .form-options { display: flex; justify-content: flex-end; font-size: 10px; }
+    .text-link { padding: 0; border: 0; color: var(--accent-soft); background: transparent; font: inherit; cursor: pointer; }
+    .text-link:hover { text-decoration: underline; }
+    .submit-button {
+      min-height: 45px;
+      margin-top: 3px;
+      border: 1px solid #4287f5;
+      border-radius: 6px;
+      color: white;
+      background: linear-gradient(135deg, #4287f5, #2864d2);
+      box-shadow: 0 7px 20px rgba(37, 99, 235, .18);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .submit-button:hover { background: linear-gradient(135deg, #5796ff, #3473e5); }
+    .submit-button:disabled { opacity: .6; cursor: wait; }
+    #register-form .submit-button { margin-top: 36px; }
+    .form-message { margin: 0 0 15px; color: #dbeafe; font-size: 10px; line-height: 1.6; }
+    .form-message:empty { display: none; }
+    .form-message:not(:empty) { padding: 10px 11px; border: 1px solid rgba(157, 199, 255, .24); border-radius: 5px; background: rgba(59, 130, 246, .08); }
+    .form-message[data-kind="error"] { border-color: rgba(251, 142, 155, .38); color: #ffc2ca; background: rgba(251, 142, 155, .08); }
+    .form-message[data-kind="success"] { border-color: rgba(100, 213, 165, .34); color: #a9f0cf; background: rgba(100, 213, 165, .07); }
+    .registration-notice { padding: 16px; border: 1px solid rgba(157, 199, 255, .18); border-radius: 7px; color: #c4cfe4; background: rgba(59, 130, 246, .06); font-size: 11px; line-height: 1.8; }
+    .registration-notice strong { color: #eff5ff; }
+    .card-footer { margin: 25px 0 0; color: #8290aa; font-size: 10px; text-align: center; }
+    .mode-link { margin-left: 4px; }
+    [hidden] { display: none !important; }
+    @keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 900px) {
+      .login-layout { width: min(600px, calc(100% - 36px)); grid-template-columns: 1fr; gap: 34px; padding: 48px 0; }
+      .story { max-width: 560px; margin: 0 auto; text-align: center; }
+      .story-copy { margin: 0 auto; }
+      .login-card { width: min(100%, 480px); margin: 0 auto; }
+    }
+    @media (max-width: 520px) {
+      body { padding: 6px; }
+      .site-frame { min-height: calc(100vh - 12px); border-radius: 13px; }
+      .brand { gap: 8px; }
+      .brand-name { font-size: 21px; }
+      @media (max-width: 560px) {
+        .nav-wrap { min-height: 48px; padding: 0 11px; }
+      }
+      .back-link { font-size: 10px; }
+      .login-layout { width: calc(100% - 28px); padding: 40px 0 30px; gap: 27px; }
+      .story h1 { margin-bottom: 14px; font-size: 40px; }
+      .story-copy { font-size: 12px; }
+      .login-card { min-height: 0; padding: 25px 20px; }
+      .login-card h2 { font-size: 31px; }
+    }
+    @media (max-width: 380px) {
+      .field-row { gap: 8px; }
+      .field-row input { padding: 0 8px; font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="../Dashboard/supabase-config.js"></script>
+  <script src="../Dashboard/supabase-client.js"></script>
+  <script src="../Dashboard/auth.js"></script>
+  <script defer src="./login.js"></script>
+</head>
+<body>
+  <div class="site-frame">
+    <header class="site-header">
+      <nav class="nav-wrap" aria-label="Main navigation">
+        <a class="brand" href="../homepage/index.html" aria-label="Hope, Inc. home">
+          <span class="logo-icon" aria-hidden="true">H</span>
+          <span class="brand-name">Hope, Inc.</span>
+        </a>
+        <a class="back-link" href="../homepage/index.html">Back to home</a>
+      </nav>
+    </header>
+    <main class="login-layout">
+      <section class="story" aria-labelledby="story-title">
+        <p class="eyebrow" id="story-eyebrow">One view of your business</p>
+        <h1 id="story-title">Welcome back<br><span>to your workspace.</span></h1>
+        <p class="story-copy" id="story-copy">Bring customers, products, people, and sales into one clear view. Pick up where your team left off and keep the important work moving.</p>
+      </section>
+      <section class="login-card" aria-labelledby="view-title">
+        <div class="auth-switcher" role="tablist" aria-label="Choose an account action">
+          <span class="auth-switch-indicator" aria-hidden="true"></span>
+          <button class="auth-switch" id="signin-tab" type="button" role="tab" aria-controls="login-view" aria-selected="true">Sign in</button>
+          <button class="auth-switch" id="register-tab" type="button" role="tab" aria-controls="register-view" aria-selected="false">Register</button>
+        </div>
+        <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
+        <section class="auth-view" id="login-view" role="tabpanel" aria-labelledby="signin-tab">
+          <h2 id="view-title">Sign in</h2>
+          <p class="card-intro" id="view-description">Enter your account details to continue to the Hope, Inc. workspace.</p>
+          <form class="auth-form" id="login-form">
+            <div class="field">
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="password-control">
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="password" data-toggle-password>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-closed><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-options"><a class="text-link" href="?view=recovery">Forgot password?</a></div>
+            <button class="submit-button" type="submit">Continue to workspace</button>
+          </form>
+          <p class="card-footer">Just looking? <a class="text-link" href="../homepage/index.html#dashboard-preview">Open the dashboard preview (sample data)</a></p>
+        </section>
+        <section class="auth-view" id="register-view" role="tabpanel" aria-labelledby="register-tab" hidden>
+          <h2>Request an account</h2>
+          <p class="card-intro">We’ll email you a secure link. Your account will remain unavailable until an Admin or Super Admin approves it.</p>
+          <form class="auth-form" id="register-form">
+            <div class="field-row">
+              <div class="field">
+                <label for="first-name">First name</label>
+                <input id="first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required>
+              </div>
+              <div class="field">
+                <label for="last-name">Last name</label>
+                <input id="last-name" name="lastName" type="text" autocomplete="family-name" maxlength="80" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="register-email">Email address</label>
+              <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+            </div>
+            <button class="submit-button" type="submit">Request account</button>
+          </form>
+        </section>
+        <section class="auth-view" id="recovery-view" role="tabpanel" aria-labelledby="recovery-title" hidden>
+          <h2 id="recovery-title">Reset password</h2>
+          <p class="card-intro" id="recovery-description">Enter your account email. If an account exists, we’ll send a secure reset link.</p>
+          <form class="auth-form" id="recovery-form">
+            <div class="field">
+              <label for="recovery-email">Email address</label>
+              <input id="recovery-email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <button class="submit-button" type="submit">Send password reset link <span aria-hidden="true">→</span></button>
+          </form>
+          <p class="card-footer"><a class="text-link" href="?view=login">Back to sign in</a></p>
+        </section>
+        <section class="auth-view" id="update-password-view" role="tabpanel" aria-labelledby="update-password-title" hidden>
+          <h2 id="update-password-title">Choose a new password</h2>
+          <p class="card-intro">Create and confirm a new password for your account.</p>
+          <form class="auth-form" id="update-password-form">
+            <div class="field">
+              <label for="new-password">New password</label>
+              <div class="password-control">
+                <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+                <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="new-password" data-toggle-password>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-closed><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="confirm-password">Confirm new password</label>
+              <div class="password-control">
+                <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="12" required>
+                <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="confirm-password" data-toggle-password>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-eye-closed><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.4 3.8-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                </button>
+              </div>
+            </div>
+            <button class="submit-button" type="submit">Update password <span aria-hidden="true">→</span></button>
+          </form>
+        </section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -531,6 +531,10 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
 .admin-rights-dialog .record-modal-content>.admin-table-wrap{max-height:none}
 .admin-rights-dialog .admin-toolbar{padding-inline:0}
 .admin-rights-dialog .admin-feedback{margin-top:0}
+.admin-user-editor-grid{width:min(620px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-user-editor-grid label{display:grid;gap:7px;color:#aebdd3;font-size:11px}
+.admin-user-editor-grid input,.admin-user-editor-grid select{min-height:38px;width:100%;border:1px solid var(--line);border-radius:6px;padding:0 10px;color:#dce6f8;background:rgba(255,255,255,.035);font:12px var(--sans)}
+@media(max-width:560px){.admin-user-editor-grid{grid-template-columns:1fr}}
 #module-table table{table-layout:fixed;white-space:normal}
 #module-table>table[data-fill-height="true"]{height:100%}
 #module-table th,#module-table td{padding-inline:10px;white-space:normal;overflow-wrap:anywhere}
@@ -734,6 +738,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
                 <div class="admin-toolbar">
                   <input class="admin-search" id="admin-search" type="search" placeholder="Search loaded accounts..." aria-label="Search loaded accounts">
                   <span id="admin-account-count" aria-live="polite"></span>
+                  <button class="admin-permission-save" id="admin-add-user" type="button">Add User</button>
                 </div>
                 <div class="table-scroll">
                   <table class="data-table admin-table">
@@ -743,6 +748,26 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
                 </div>
               </div>
               <button class="admin-load-more" id="admin-load-more" type="button" hidden>Load more accounts</button>
+            </section>
+            <section class="admin-panel admin-rights-overlay" id="admin-user-editor" role="dialog" aria-modal="true" aria-labelledby="admin-user-editor-title" hidden>
+              <section class="record-modal admin-rights-dialog">
+                <header class="record-modal-header">
+                  <div class="record-modal-heading-copy"><p class="eyebrow">Account Details</p><h2 id="admin-user-editor-title">Add User</h2></div>
+                  <button class="record-modal-close" id="admin-user-editor-close" type="button" aria-label="Close user editor">×</button>
+                </header>
+                <form class="record-modal-content" id="admin-user-editor-form">
+                  <div class="admin-user-editor-grid">
+                    <label>Full Name<input id="admin-user-full-name" type="text" maxlength="100" required></label>
+                    <label>Username<input id="admin-user-username" type="text" maxlength="50"></label>
+                    <label>Email Address<input id="admin-user-email" type="email" maxlength="254" required></label>
+                    <label>Role<select id="admin-user-role"><option value="user">Regular User</option><option value="admin">Admin</option></select></label>
+                  </div>
+                </form>
+                <footer class="record-modal-footer">
+                  <button class="secondary-button" id="admin-user-editor-cancel" type="button">Cancel</button>
+                  <button class="admin-permission-save" type="submit" form="admin-user-editor-form" id="admin-user-editor-save">Save User</button>
+                </footer>
+              </section>
             </section>
             <section class="admin-panel admin-rights-overlay" id="admin-permissions-panel" role="tabpanel" aria-labelledby="admin-permissions-tab" hidden>
               <section class="record-modal admin-rights-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-permission-title" aria-describedby="admin-permission-user-info">
@@ -1287,6 +1312,22 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       if (mode === "view") {
         if (action.moduleKey === "people" && !action.nested) {
           recordActionModal.classList.add("employee-detail-open");
+          recordModalContent.innerHTML = renderLoadingIndicator("Loading employee profile…");
+          const employeeNo = String(action.keys?.empno ?? "").trim();
+          try {
+            const profile = await window.HopeDashboardModules.loadEmployeeProfile(window.hopeSupabase, employeeNo);
+            const hireDetail = action.details.find((detail) => detail.label === "Hire date");
+            const separationDetail = action.details.find((detail) => detail.label === "Separation date");
+            if (hireDetail) hireDetail.value = profile.hiredate ?? "—";
+            if (separationDetail) separationDetail.value = profile.sepdate ?? "—";
+            const historyDetail = action.details.find((detail) => detail.renderer === "job-history");
+            if (historyDetail) {
+              historyDetail.value = profile.jobHistoryVisible ? profile.jobHistory : null;
+            }
+            action.profileStatus = profile.employmentStatus;
+          } catch (error) {
+            showRecordModalError(error?.message || "Could not load the employee profile.");
+          }
           const value = (label) => action.details.find((detail) => detail.label === label)?.value;
           const history = action.details.find((detail) => detail.renderer === "job-history")?.value;
           const firstName = cellValue(value("First name"));
@@ -1358,7 +1399,7 @@ th{height:42px;font-size:11px}td{height:52px;font-size:13px}.status{font-size:12
       recordActionModal.hidden = false;
       (recordModalContent.querySelector("input,select") || recordModalFooter.querySelector("[data-modal-action='close']") || document.querySelector("#record-modal-close")).focus();
     };
-    const openRecordAction = (index, mode, nested = false, returnMode = "") => {
+    const openRecordAction = async (index, mode, nested = false, returnMode = "") => {
       const rowAction = nested ? activeNestedList?.actionRows[index] : activeActionRows[index];
       const permissions = nested ? activeNestedList?.actionPermissions : activeActionPermissions;
       if (!rowAction) return;

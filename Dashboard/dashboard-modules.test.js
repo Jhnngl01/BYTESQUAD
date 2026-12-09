@@ -254,6 +254,43 @@ function createHarness({ rows = {}, permissions = {}, missingSoftDeleteTables = 
       if (["create_erp_job_history", "update_erp_job_history"].includes(name)) {
         return { data: { empno: args.p_empno, effdate: args.p_effdate ?? args.p_old_effdate }, error: null };
       }
+      if (name === "get_erp_employee_profile") {
+        const employee = rows.employee?.find((entry) => entry.empno === args.p_empno);
+        if (!employee) return { data: null, error: new Error("The employee was not found.") };
+        const visible = permissions.jobhistory === true;
+        return {
+          data: {
+            empno: employee.empno,
+            firstname: employee.firstname,
+            lastname: employee.lastname,
+            hiredate: employee.hiredate,
+            sepdate: employee.sepdate,
+            is_deleted: Boolean(employee.is_deleted),
+            employment_status: employee.sepdate ? "Separated" : employee.is_deleted ? "Archived" : "Active",
+            current_jobcode: employee.jobhistory?.[0]?.jobcode ?? null,
+            current_jobdesc: employee.jobhistory?.[0]?.job?.jobdesc ?? null,
+            current_deptcode: employee.jobhistory?.[0]?.deptcode ?? null,
+            current_deptname: employee.jobhistory?.[0]?.department?.deptname ?? null,
+            job_history_visible: visible,
+            job_history: visible ? (employee.jobhistory ?? []).map((entry) => ({
+              effdate: entry.effdate,
+              change_type: entry.change_type,
+              previous_jobcode: entry.previous_jobcode,
+              new_jobcode: entry.jobcode,
+              previous_jobdesc: null,
+              new_jobdesc: entry.job?.jobdesc ?? null,
+              previous_deptcode: entry.previous_deptcode,
+              new_deptcode: entry.deptcode,
+              previous_deptname: null,
+              new_deptname: entry.department?.deptname ?? null,
+              previous_salary: entry.previous_salary ?? null,
+              new_salary: entry.new_salary ?? null,
+              reason: entry.reason ?? null
+            })) : []
+          },
+          error: null
+        };
+      }
       if (["create_erp_employee", "update_erp_employee", "archive_erp_employee", "restore_erp_employee"].includes(name)) {
         if (name === "archive_erp_employee") {
           const employee = rows.employee?.find((row) => row.empno === args.p_empno);
@@ -787,6 +824,33 @@ test("products still show current prices when the live price history table lacks
   assert.equal(result.rows[0][3], expectedPrice);
   assert.equal(result.rows[0][4], effectiveDate);
   assert.match(result.notice, /is_deleted column is missing from pricehist/);
+});
+
+test("secured employee profile RPC returns history only with job-history permission", async () => {
+  const permitted = createHarness({
+    rows: {
+      employee: [{
+        empno: "E0001", firstname: "Ada", lastname: "Lovelace",
+        hiredate: "2020-01-02", sepdate: null, is_deleted: false,
+        jobhistory: [{ effdate: "2024-01-01", jobcode: "MGR", deptcode: "ACT", previous_salary: "50000", new_salary: "65000", job: { jobdesc: "Manager" } }]
+      }]
+    },
+    permissions: { employees: true, jobhistory: true }
+  });
+  const profile = await permitted.api.loadEmployeeProfile(permitted.client, "E0001");
+  assert.equal(profile.firstname, "Ada");
+  assert.equal(profile.jobHistoryVisible, true);
+  assert.equal(profile.jobHistory[0].position, "Manager");
+  assert.equal(profile.jobHistory[0].previousSalary, "50000");
+
+  const deniedHistory = createHarness({
+    rows: { employee: [{ empno: "E0001", firstname: "Ada", lastname: "Lovelace", hiredate: "2020-01-02", jobhistory: [] }] },
+    permissions: { employees: true, jobhistory: false }
+  });
+  const restricted = await deniedHistory.api.loadEmployeeProfile(deniedHistory.client, "E0001");
+  assert.equal(restricted.jobHistoryVisible, false);
+  assert(Array.isArray(restricted.jobHistory));
+  assert.equal(restricted.jobHistory.length, 0);
 });
 
 test("employee profile projection includes chronological enriched job history", async () => {

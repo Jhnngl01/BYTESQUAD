@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   authorizeAccountChange,
+  authorizeAccountCreation,
+  authorizeAccountProfileUpdate,
   authorizePermissionManagement,
   canViewAccount,
   modulePermissionKeys,
@@ -17,6 +19,19 @@ const ownerContext = {
 test("Super Admin can assign Admin or User to an ordinary account", () => {
   assert.equal(authorizeAccountChange("superadmin", "user", { role: true, status: false }).allowed, true);
   assert.equal(authorizeAccountChange("superadmin", "admin", { role: true, status: false }).allowed, true);
+});
+
+test("regular account creation and profile edits reject Super Admin targets", () => {
+  assert.equal(authorizeAccountCreation("admin", "user").allowed, true);
+  assert.equal(authorizeAccountCreation("admin", "admin").allowed, false);
+  assert.equal(authorizeAccountCreation("admin", "superadmin").allowed, false);
+  assert.equal(authorizeAccountCreation("superadmin", "admin").allowed, true);
+  assert.equal(authorizeAccountCreation("superadmin", "superadmin").allowed, false);
+
+  assert.equal(authorizeAccountProfileUpdate("admin", "user").allowed, true);
+  assert.equal(authorizeAccountProfileUpdate("admin", "admin").allowed, false);
+  assert.equal(authorizeAccountProfileUpdate("admin", "superadmin").allowed, false);
+  assert.equal(authorizeAccountProfileUpdate("superadmin", "superadmin").allowed, false);
 });
 
 test("module-right management follows the Admin and Super Admin target hierarchy", () => {

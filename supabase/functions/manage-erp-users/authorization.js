@@ -86,6 +86,46 @@ export function authorizeAccountChange(callerRole, targetRole, changes, {
   return { allowed: true, reason: null };
 }
 
+export function authorizeAccountCreation(callerRole, requestedRole, {
+  callerId,
+  targetRole
+} = {}) {
+  if (callerRole !== "admin" && callerRole !== "superadmin") {
+    return { allowed: false, reason: "Active Admin or Super Admin access is required." };
+  }
+  if (requestedRole !== "user") {
+    if (callerRole !== "superadmin") {
+      return { allowed: false, reason: "Admins may create regular User accounts only." };
+    }
+    if (requestedRole !== "admin") {
+      return { allowed: false, reason: "Super Admin accounts cannot be created from User Management." };
+    }
+  }
+  if (targetRole === "superadmin") {
+    return { allowed: false, reason: "Super Admin accounts cannot be created or replaced through this operation." };
+  }
+  return { allowed: true, reason: null };
+}
+
+export function authorizeAccountProfileUpdate(callerRole, targetRole, {
+  callerId,
+  targetId
+} = {}) {
+  if (callerRole !== "admin" && callerRole !== "superadmin") {
+    return { allowed: false, reason: "Active Admin or Super Admin access is required." };
+  }
+  if (callerId && targetId && callerId === targetId) {
+    return { allowed: false, reason: "You cannot edit your own profile through this account-management operation." };
+  }
+  if (callerRole === "admin" && targetRole !== "user") {
+    return { allowed: false, reason: "Admins may edit regular User accounts only." };
+  }
+  if (callerRole === "superadmin" && targetRole === "superadmin") {
+    return { allowed: false, reason: "Super Admin accounts are protected from this operation." };
+  }
+  return { allowed: true, reason: null };
+}
+
 export function authorizePermissionManagement(callerRole, targetRole, {
   callerId,
   targetId

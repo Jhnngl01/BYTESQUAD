@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --open /homepage/",
     "build": "vite build",
-    "test:permissions": "node --test Dashboard/auth.test.js Dashboard/dashboard-admin.test.js Dashboard/dashboard-modules.test.js Dashboard/dashboard-live-data.test.js supabase/functions/manage-erp-users/authorization.test.js"
+    "test:permissions": "node --test Dashboard/auth.test.js Dashboard/dashboard-admin.test.js Dashboard/dashboard-modules.test.js Dashboard/dashboard-live-data.test.js supabase/functions/manage-erp-users/authorization.test.js supabase/migrations/customer-list-read-rls.test.js"
   },
   "license": "ISC",
   "type": "module",

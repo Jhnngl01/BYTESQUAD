@@ -155,6 +155,7 @@
       && uuidPattern.test(account.id)
       && typeof account.email === "string"
       && (account.name == null || typeof account.name === "string")
+      && (account.username == null || typeof account.username === "string")
       && (account.role == null || accountRoles.has(account.role))
       && (account.status == null || accountStatuses.has(account.status))
       && (account.isPrimarySuperAdmin == null || typeof account.isPrimarySuperAdmin === "boolean")
@@ -261,6 +262,52 @@
       throw new TypeError("The account-management response did not contain valid accounts.");
     }
     return { users: data.users, page: data.page, hasMore: data.hasMore };
+  }
+
+  async function createUser(client, account) {
+    if (!account || typeof account !== "object" || Array.isArray(account)) {
+      throw new TypeError("Account details are required.");
+    }
+    const email = typeof account.email === "string" ? account.email.trim().toLowerCase() : "";
+    const fullName = typeof account.fullName === "string" ? account.fullName.trim() : "";
+    const username = typeof account.username === "string" ? account.username.trim() : "";
+    const role = account.role === "admin" ? "admin" : "user";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError("A valid email address is required.");
+    if (!fullName || fullName.length > 100) throw new TypeError("Full name is required and must be 100 characters or fewer.");
+    if (username.length > 50) throw new TypeError("Username must be 50 characters or fewer.");
+    const data = await invokeManagementFunction(client, { action: "create-user", email, fullName, username, role });
+    if (!isAccount(data.user)) throw new TypeError("The account-management response did not contain the created user.");
+    return data.user;
+  }
+
+  async function updateUserProfile(client, userId, profile) {
+    if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+      throw new TypeError("A valid account ID is required.");
+    }
+    if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+      throw new TypeError("Profile details are required.");
+    }
+    const email = typeof profile.email === "string" ? profile.email.trim().toLowerCase() : "";
+    const fullName = typeof profile.fullName === "string" ? profile.fullName.trim() : "";
+    const username = typeof profile.username === "string" ? profile.username.trim() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError("A valid email address is required.");
+    if (!fullName || fullName.length > 100) throw new TypeError("Full name is required and must be 100 characters or fewer.");
+    if (username.length > 50) throw new TypeError("Username must be 50 characters or fewer.");
+    const data = await invokeManagementFunction(client, { action: "update-user-profile", userId, email, fullName, username });
+    if (!isAccount(data.user)) throw new TypeError("The account-management response did not contain the updated user.");
+    return data.user;
+  }
+
+  async function setUserAccess(client, userId, blocked) {
+    if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+      throw new TypeError("A valid account ID is required.");
+    }
+    const data = await invokeManagementFunction(client, {
+      action: blocked ? "block-user" : "unblock-user",
+      userId
+    });
+    if (!isAccount(data.user)) throw new TypeError("The account-management response did not contain the updated user.");
+    return data.user;
   }
 
   async function updateAccount(client, userId, changes) {
@@ -408,6 +455,15 @@
       accountsTab: get("#admin-accounts-tab"),
       permissionsTab: get("#admin-permissions-tab"),
       accountsPanel: get("#admin-accounts-panel"),
+      addUser: get("#admin-add-user"),
+      userEditor: get("#admin-user-editor"),
+      userEditorTitle: get("#admin-user-editor-title"),
+      userEditorForm: get("#admin-user-editor-form"),
+      userEditorFullName: get("#admin-user-full-name"),
+      userEditorUsername: get("#admin-user-username"),
+      userEditorEmail: get("#admin-user-email"),
+      userEditorRole: get("#admin-user-role"),
+      userEditorCancel: get("#admin-user-editor-cancel"),
       permissionsPanel: get("#admin-permissions-panel"),
       accountFeedback: get("#admin-feedback"),
       accountsBody: get("#admin-accounts-body"),
@@ -439,6 +495,7 @@
       accountRequestId: 0,
       permissionRequestId: 0,
       savingPermissions: false,
+      editingUserId: "",
       open: false
     };
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -473,6 +530,9 @@
           return user.role === "superadmin" ? "<span>Protected account</span>" : "—";
         }
         const actions = [];
+        if (role === "admin" || role === "superadmin") {
+          actions.push(`<button class="admin-action" type="button" data-admin-edit="true" data-user-id="${escapeHtml(user.id)}">Edit</button>`);
+        }
         if (canManageUserPermissions(role, user.role, { callerId: currentUserId, targetId: user.id })) {
           actions.push(`<button class="admin-action" type="button" data-admin-rights="true" data-user-id="${escapeHtml(user.id)}">Rights</button>`);
         }
@@ -695,6 +755,23 @@
       selectTab("permissions");
       if (changedTarget) void loadPermissions(userId);
     };
+    const closeUserEditor = () => {
+      state.editingUserId = "";
+      elements.userEditor.hidden = true;
+      elements.userEditorForm.reset();
+      elements.accountsTab.focus?.();
+    };
+    const openUserEditor = (account = null) => {
+      state.editingUserId = account?.id ?? "";
+      elements.userEditorTitle.textContent = account ? "Edit User" : "Add User";
+      elements.userEditorFullName.value = account?.name ?? "";
+      elements.userEditorUsername.value = account?.username ?? "";
+      elements.userEditorEmail.value = account?.email ?? "";
+      elements.userEditorRole.value = account?.role === "admin" ? "admin" : "user";
+      elements.userEditorRole.disabled = Boolean(account) || role === "admin";
+      elements.userEditor.hidden = false;
+      elements.userEditorFullName.focus?.();
+    };
     const closeRightsDialog = () => {
       if (state.savingPermissions) return;
       if (hasUnsavedPermissionChanges() && !window.confirm("Discard unsaved permission changes?")) return;
@@ -794,6 +871,49 @@
       available[nextIndex].focus();
       available[nextIndex].click();
     });
+    elements.addUser.addEventListener("click", () => openUserEditor());
+    elements.userEditorCancel.addEventListener("click", closeUserEditor);
+    get("#admin-user-editor-close").addEventListener("click", closeUserEditor);
+    elements.userEditor.addEventListener("click", (event) => {
+      if (event.target === elements.userEditor) closeUserEditor();
+    });
+    elements.userEditorForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!elements.userEditorForm.reportValidity()) return;
+      const profile = {
+        fullName: elements.userEditorFullName.value,
+        username: elements.userEditorUsername.value,
+        email: elements.userEditorEmail.value
+      };
+      const saveButton = get("#admin-user-editor-save");
+      saveButton.disabled = true;
+      setFeedback(elements.accountFeedback, "");
+      const wasEditing = Boolean(state.editingUserId);
+      try {
+        if (wasEditing) {
+          const updated = await updateUserProfile(client, state.editingUserId, profile);
+          state.accounts = state.accounts.map((account) => account.id === updated.id ? { ...account, ...updated } : account);
+          setFeedback(elements.accountFeedback, "User profile updated.", "success");
+        } else {
+          const created = await createUser(client, {
+            ...profile,
+            role: role === "superadmin" ? elements.userEditorRole.value : "user"
+          });
+          state.accounts = [created, ...state.accounts];
+          setFeedback(elements.accountFeedback, "User invitation created.", "success");
+        }
+        closeUserEditor();
+        renderAccounts();
+        renderPermissionAccounts();
+        notify(wasEditing ? "User profile updated." : "User invitation created.");
+      } catch (error) {
+        setFeedback(elements.accountFeedback, error?.message || "The account could not be saved.");
+        notify(error?.message || "The account could not be saved.");
+        console.error("Could not save an administrative account.", error);
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
     elements.refresh.addEventListener("click", () => void loadAccounts(true));
     elements.loadMore.addEventListener("click", () => void loadAccounts(false));
     elements.search.addEventListener("input", () => {
@@ -801,6 +921,12 @@
       renderAccounts();
     });
     elements.accountsBody.addEventListener("click", (event) => {
+      const editButton = event.target.closest("[data-admin-edit]");
+      if (editButton) {
+        const account = state.accounts.find((entry) => entry.id === editButton.dataset.userId);
+        if (account) openUserEditor(account);
+        return;
+      }
       const rightsButton = event.target.closest("[data-admin-rights]");
       if (rightsButton) {
         openRightsFor(rightsButton.dataset.userId);
@@ -885,6 +1011,7 @@
   window.HopeDashboardAdmin = Object.freeze({
     canManageAccount,
     canManageUserPermissions,
+    createUser,
     closeView: () => adminViewController?.close(),
     initializeView: (options) => { adminViewController = initializeView(options); },
     isReadOnlySuperAdminPermissions,
@@ -898,6 +1025,8 @@
     openView: () => adminViewController?.open(),
     savePermissionBundle,
     saveModulePermission,
-    updateAccount
+    setUserAccess,
+    updateAccount,
+    updateUserProfile
   });
 })();

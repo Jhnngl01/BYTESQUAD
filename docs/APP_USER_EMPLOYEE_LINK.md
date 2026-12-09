@@ -7,11 +7,6 @@
 
 
 
-
-
-
-
-
 App User to Employee Relationship
 Overview
 The app_user.empno field should reference the corresponding employee record. This relationship associates each application account with its employee information and helps maintain referential integrity.

@@ -8,12 +8,14 @@ import {
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const rateLimitSecret = Deno.env.get("ERP_ACCESS_REQUEST_RATE_LIMIT_SECRET");
-const allowedOrigins = new Set(
-  (Deno.env.get("ERP_ACCESS_REQUEST_ALLOWED_ORIGINS") ?? "")
+const allowedOrigins = new Set([
+  "http://127.0.0.1:5173",
+  "http://localhost:5173",
+  ...(Deno.env.get("ERP_ACCESS_REQUEST_ALLOWED_ORIGINS") ?? "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
-);
+]);
 
 const adminClient = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, {
